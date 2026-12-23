@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 # Build from the repository root: docker build -f booking-service/Dockerfile .
 
-FROM maven:3.9-eclipse-temurin-21-alpine AS build
+FROM maven:3.10.2-eclipse-temurin-27-alpine AS build
 WORKDIR /src
 # Every module's POM is needed for Maven to resolve the reactor, but only this module's sources are.
 COPY pom.xml ./
