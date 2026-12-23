@@ -1,7 +1,7 @@
 # Upgrading an existing deployment
 
 For the hosted deployment on Render, or any database created by the original version. Merging to `main` may
-trigger a deployment there, so do this first.
+trigger a deployment there, so do this first. On Render, [RENDER.md](RENDER.md) replaces steps 1 and 2.
 
 ## 1. Set new environment variables
 
