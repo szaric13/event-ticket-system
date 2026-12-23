@@ -52,7 +52,7 @@ jobs:
           role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
           aws-region: ${{ env.AWS_REGION }}
       - id: ecr
-        uses: aws-actions/amazon-ecr-login@15fdc3795efecc68a4aa05050ee88d5461c1e549 # v2.2.1
+        uses: aws-actions/amazon-ecr-login@4e2d8e39d7a39068ab482ed3757ebcfbe06f5e47 # v2.2.1
       - name: Build and push, unless this commit was already pushed
         env:
           IMAGE: ${{ steps.ecr.outputs.registry }}/ticketvault-${{ inputs.environment }}/${{ matrix.service }}:${{ github.sha }}
