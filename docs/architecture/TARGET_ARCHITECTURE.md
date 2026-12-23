@@ -6,7 +6,7 @@ The reasoning behind individual choices is in the [decision records](../adr/READ
 
 1. **PostgreSQL decides; Redis accelerates.** Losing Redis must never cause an oversell.
 2. **Every cross-service operation carries an identity**, so it can be retried and reversed safely.
-3. **State changes are conditional writes**, not read-check-write.
+3. **State changes are atomic**: a conditional write, or a check made while holding the row lock.
 4. **Assume at-least-once delivery** and make every receiver idempotent.
 5. **Remove a moving part before adding one.**
 
@@ -58,7 +58,8 @@ stateDiagram-v2
     FAILED --> [*]
 ```
 
-`FAILED` and `EXPIRED` both publish an event that makes Inventory release the hold. `CONFIRMED` and
+`FAILED`, `REJECTED` and `EXPIRED` all publish an event that makes Inventory release any hold. A refusal
+needs this too, because a concurrent retry with the same reservation ID may have succeeded. `CONFIRMED` and
 `EXPIRED` also notify the user.
 
 ## Which patterns are justified
