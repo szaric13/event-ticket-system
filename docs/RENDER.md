@@ -12,8 +12,9 @@ This is a demo, not the production design; that is in [aws/ARCHITECTURE.md](aws/
 4. Apply the Blueprint to the existing services. The internal token and the JWT secret are generated.
 5. Carry over the number of tickets already sold: step 3 of [UPGRADING.md](UPGRADING.md).
 
-`SPRING_DATASOURCE_URL`, `_USERNAME` and `_PASSWORD` stay in the dashboard. Redis is optional: without it PostgreSQL
-handles every request. To use one, set `SPRING_DATA_REDIS_HOST`, `_PORT` and `_PASSWORD` on Inventory.
+`SPRING_DATASOURCE_URL`, `_USERNAME` and `_PASSWORD` stay in the dashboard. The demo runs without Redis, so PostgreSQL
+handles every request. To add one, change the Redis entries in `render.yaml` and set `SPRING_DATA_REDIS_PORT` and
+`_PASSWORD` on Inventory.
 
 After the first deployment, Render deploys a commit only once its CI checks pass.
 
