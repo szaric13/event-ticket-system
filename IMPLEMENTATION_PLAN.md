@@ -11,7 +11,7 @@ One task, one tested commit. Finding numbers refer to
 | 4 | Booking: lifecycle, idempotency keys, reliable expiry, outbox, JWT | C1, C4, C6, C7, H1–H4, H6, H7 | Done |
 | 5 | Notification: idempotent consumer, dead-letter queue | H5 | Done |
 | 6 | Containers and one-command local stack, end-to-end smoke test | M6 | Done |
-| 7 | Terraform modules, environments and offline tests | – | To do |
+| 7 | Terraform modules, environments and offline tests | – | Done |
 | 8 | CI: tests, images, Terraform, scanning; gated deployment workflow | M3 | To do |
 | 9 | Portfolio documentation and decision records | – | To do |
 
