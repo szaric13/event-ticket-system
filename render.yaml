@@ -20,6 +20,12 @@ services:
       # Every path is public here, so metrics stay off.
       - key: MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE
         value: health
+      # The demo has no Redis. An address that refuses at once keeps the fallback to PostgreSQL fast; looking up a
+      # host that no longer exists takes seconds.
+      - key: SPRING_DATA_REDIS_HOST
+        value: localhost
+      - key: MANAGEMENT_HEALTH_REDIS_ENABLED
+        value: "false"
       - key: TICKETVAULT_INTERNALTOKEN
         generateValue: true
       # Signs demo tokens; see scripts/dev-token.sh. A real environment uses an identity provider.
@@ -51,6 +57,9 @@ services:
       # Free services cannot receive private traffic, so this is the public address.
       - key: TICKETVAULT_INVENTORY_URL
         value: https://event-inventory-service.onrender.com
+      # A fraction of a CPU answers slowly, above all right after a start.
+      - key: SPRING_HTTP_CLIENTS_READTIMEOUT
+        value: 15s
       # Inventory may be asleep and needs minutes to start.
       - key: TICKETVAULT_BOOKING_RESERVEDEADLINE
         value: 10m
