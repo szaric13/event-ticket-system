@@ -6,9 +6,11 @@ This is a demo, not the production design; that is in [aws/ARCHITECTURE.md](aws/
 ## Setup
 
 1. Create a RabbitMQ instance and copy its AMQP URL (`amqps://user:password@host/vhost`).
-2. Apply the Blueprint to the existing services. Enter the AMQP URL as `SPRING_RABBITMQ_ADDRESSES` on Inventory;
-   the other two services take it from there. The internal token and the JWT secret are generated.
-3. Carry over the number of tickets already sold: step 3 of [UPGRADING.md](UPGRADING.md).
+2. Add that URL as `SPRING_RABBITMQ_ADDRESSES` on Inventory's Environment page, with "Save only". Render does not ask
+   for it when a Blueprint takes over an existing service. The other two services read it from Inventory.
+3. Back up the Neon databases, for example with a branch. The first start migrates their schemas.
+4. Apply the Blueprint to the existing services. The internal token and the JWT secret are generated.
+5. Carry over the number of tickets already sold: step 3 of [UPGRADING.md](UPGRADING.md).
 
 `SPRING_DATASOURCE_URL`, `_USERNAME` and `_PASSWORD` stay in the dashboard. Redis is optional: without it PostgreSQL
 handles every request. To use one, set `SPRING_DATA_REDIS_HOST`, `_PORT` and `_PASSWORD` on Inventory.
