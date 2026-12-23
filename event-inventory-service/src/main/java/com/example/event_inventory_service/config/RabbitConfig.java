@@ -7,6 +7,8 @@ import org.springframework.amqp.core.DirectExchange;
 import org.springframework.amqp.core.Queue;
 import org.springframework.amqp.core.QueueBuilder;
 import org.springframework.amqp.core.TopicExchange;
+import org.springframework.amqp.rabbit.config.ContainerCustomizer;
+import org.springframework.amqp.rabbit.listener.SimpleMessageListenerContainer;
 import org.springframework.amqp.support.converter.JacksonJsonMessageConverter;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -39,5 +41,11 @@ public class RabbitConfig {
     @Bean
     JacksonJsonMessageConverter messageConverter() {
         return new JacksonJsonMessageConverter();
+    }
+
+    /** Rejected credentials are retried like any other broker outage. By default they stop the whole service. */
+    @Bean
+    ContainerCustomizer<SimpleMessageListenerContainer> keepRunningWithoutBroker() {
+        return container -> container.setPossibleAuthenticationFailureFatal(false);
     }
 }
