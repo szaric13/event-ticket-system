@@ -1,0 +1,96 @@
+# Render Blueprint for the free hosted demo. See docs/RENDER.md.
+# Variables set in the dashboard and not listed here, such as SPRING_DATASOURCE_URL, are managed there.
+services:
+  - type: web
+    name: event-inventory-service
+    runtime: docker
+    plan: free
+    region: frankfurt
+    rootDir: ""
+    dockerContext: .
+    dockerfilePath: ./event-inventory-service/Dockerfile
+    healthCheckPath: /actuator/health/readiness
+    autoDeployTrigger: checksPass
+    envVars:
+      - key: SPRING_PROFILES_ACTIVE
+        value: prod
+      # 512 MB and a fraction of a CPU: leave room beside the heap and compile less.
+      - key: JAVA_TOOL_OPTIONS
+        value: -XX:MaxRAMPercentage=50 -XX:+UseSerialGC -XX:TieredStopAtLevel=1 -XX:+ExitOnOutOfMemoryError
+      # Every path is public here, so metrics stay off.
+      - key: MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE
+        value: health
+      - key: TICKETVAULT_INTERNALTOKEN
+        generateValue: true
+      # Signs demo tokens; see scripts/dev-token.sh. A real environment uses an identity provider.
+      - key: TICKETVAULT_JWTHMACSECRET
+        generateValue: true
+      # amqps://user:password@host/vhost. Overrides SPRING_RABBITMQ_HOST and the related variables.
+      - key: SPRING_RABBITMQ_ADDRESSES
+        sync: false
+
+  - type: web
+    name: booking-service
+    runtime: docker
+    plan: free
+    region: frankfurt
+    rootDir: ""
+    dockerContext: .
+    dockerfilePath: ./booking-service/Dockerfile
+    healthCheckPath: /actuator/health/readiness
+    autoDeployTrigger: checksPass
+    envVars:
+      - key: SPRING_PROFILES_ACTIVE
+        value: prod
+      # 512 MB and a fraction of a CPU: leave room beside the heap and compile less.
+      - key: JAVA_TOOL_OPTIONS
+        value: -XX:MaxRAMPercentage=50 -XX:+UseSerialGC -XX:TieredStopAtLevel=1 -XX:+ExitOnOutOfMemoryError
+      # Every path is public here, so metrics stay off.
+      - key: MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE
+        value: health
+      # Free services cannot receive private traffic, so this is the public address.
+      - key: TICKETVAULT_INVENTORY_URL
+        value: https://event-inventory-service.onrender.com
+      # Inventory may be asleep and needs minutes to start.
+      - key: TICKETVAULT_BOOKING_RESERVEDEADLINE
+        value: 10m
+      - key: TICKETVAULT_INTERNALTOKEN
+        fromService:
+          type: web
+          name: event-inventory-service
+          envVarKey: TICKETVAULT_INTERNALTOKEN
+      - key: TICKETVAULT_JWTHMACSECRET
+        fromService:
+          type: web
+          name: event-inventory-service
+          envVarKey: TICKETVAULT_JWTHMACSECRET
+      - key: SPRING_RABBITMQ_ADDRESSES
+        fromService:
+          type: web
+          name: event-inventory-service
+          envVarKey: SPRING_RABBITMQ_ADDRESSES
+
+  - type: web
+    name: notification-service
+    runtime: docker
+    plan: free
+    region: frankfurt
+    rootDir: ""
+    dockerContext: .
+    dockerfilePath: ./notification-service/Dockerfile
+    healthCheckPath: /actuator/health/readiness
+    autoDeployTrigger: checksPass
+    envVars:
+      - key: SPRING_PROFILES_ACTIVE
+        value: prod
+      # 512 MB and a fraction of a CPU: leave room beside the heap and compile less.
+      - key: JAVA_TOOL_OPTIONS
+        value: -XX:MaxRAMPercentage=50 -XX:+UseSerialGC -XX:TieredStopAtLevel=1 -XX:+ExitOnOutOfMemoryError
+      # Every path is public here, so metrics stay off.
+      - key: MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE
+        value: health
+      - key: SPRING_RABBITMQ_ADDRESSES
+        fromService:
+          type: web
+          name: event-inventory-service
+          envVarKey: SPRING_RABBITMQ_ADDRESSES

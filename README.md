@@ -116,6 +116,7 @@ offline, and [the AWS guide](docs/aws/ARCHITECTURE.md) states exactly what that 
 | [API](docs/API.md) · [Database](docs/DATABASE.md) | Contracts, errors, events, schemas |
 | [AWS architecture](docs/aws/ARCHITECTURE.md) · [Terraform and deployment](docs/aws/DEPLOYMENT.md) | Cloud design and usage |
 | [Upgrading](docs/UPGRADING.md) | Moving an existing deployment to this version |
+| [Render demo](docs/RENDER.md) | The free hosted demo and its Swagger pages |
 | [Troubleshooting](docs/TROUBLESHOOTING.md) | Symptoms, causes and checks |
 
 ## Not included
