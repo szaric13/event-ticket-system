@@ -1,121 +1,150 @@
+# The complete system: docker compose up --build --wait
+# Every value has a development default. Override them in .env; see .env.example.
+name: ticketvault
+
+x-service: &service
+  restart: unless-stopped
+  init: true
+
+x-service-health: &service-health
+  interval: 5s
+  timeout: 3s
+  retries: 12
+  start_period: 60s
+
+x-postgres: &postgres
+  image: postgres:16-alpine
+  restart: unless-stopped
+
+x-postgres-health: &postgres-health
+  interval: 3s
+  timeout: 3s
+  retries: 20
+
 services:
   redis:
-    image: redis:7-alpine
-    container_name: ticket-redis
-    ports:
-      - "6379:6379"
-    command: ["redis-server", "--notify-keyspace-events", "Ex"]
+    # Valkey is what the AWS configuration uses. Persistence is off because the data is rebuildable.
+    image: valkey/valkey:8-alpine
+    command: ["valkey-server", "--save", "", "--appendonly", "no"]
+    restart: unless-stopped
+    ports: ["127.0.0.1:6379:6379"]
     healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
-      interval: 5s
+      test: ["CMD", "valkey-cli", "ping"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
 
   rabbitmq:
-    image: rabbitmq:3-management-alpine
-    container_name: ticket-rabbitmq
-    ports:
-      - "5672:5672"
-      - "15672:15672"
+    image: rabbitmq:4.2-management-alpine
+    # RabbitMQ stores data under its host name, so a stable one is needed for the volume to be found again.
+    hostname: rabbitmq
+    restart: unless-stopped
+    ports: ["127.0.0.1:5672:5672", "127.0.0.1:15672:15672"]
+    volumes: ["rabbitmq-data:/var/lib/rabbitmq"]
     healthcheck:
-      test: ["CMD", "rabbitmq-diagnostics", "ping"]
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "check_port_connectivity"]
       interval: 5s
+      timeout: 10s
+      retries: 20
 
   event-db:
-    image: postgres:16-alpine
-    container_name: event-db
+    <<: *postgres
     environment:
       POSTGRES_DB: event_db
       POSTGRES_USER: event_user
       POSTGRES_PASSWORD: event_pass
-    ports:
-      - "5433:5432"
-    volumes:
-      - event-db-data:/var/lib/postgresql/data
+    ports: ["127.0.0.1:5433:5432"]
+    volumes: ["event-db-data:/var/lib/postgresql/data"]
+    healthcheck:
+      <<: *postgres-health
+      test: ["CMD-SHELL", "pg_isready -U event_user -d event_db"]
 
   booking-db:
-    image: postgres:16-alpine
-    container_name: booking-db
+    <<: *postgres
     environment:
       POSTGRES_DB: booking_db
       POSTGRES_USER: booking_user
       POSTGRES_PASSWORD: booking_pass
-    ports:
-      - "5434:5432"
-    volumes:
-      - booking-db-data:/var/lib/postgresql/data
+    ports: ["127.0.0.1:5434:5432"]
+    volumes: ["booking-db-data:/var/lib/postgresql/data"]
+    healthcheck:
+      <<: *postgres-health
+      test: ["CMD-SHELL", "pg_isready -U booking_user -d booking_db"]
 
   notification-db:
-    image: postgres:16-alpine
-    container_name: notification-db
+    <<: *postgres
     environment:
       POSTGRES_DB: notification_db
       POSTGRES_USER: notification_user
       POSTGRES_PASSWORD: notification_pass
-    ports:
-      - "5435:5432"
-    volumes:
-      - notification-db-data:/var/lib/postgresql/data
+    ports: ["127.0.0.1:5435:5432"]
+    volumes: ["notification-db-data:/var/lib/postgresql/data"]
+    healthcheck:
+      <<: *postgres-health
+      test: ["CMD-SHELL", "pg_isready -U notification_user -d notification_db"]
 
-  # -------------------- APLIKATIVNI SERVISI --------------------
   event-inventory-service:
-    build: ./event-inventory-service
-    container_name: event-inventory-service
-    ports:
-      - "8083:8083"
+    <<: *service
+    image: ticketvault/event-inventory-service:local
+    build:
+      context: .
+      dockerfile: event-inventory-service/Dockerfile
+    ports: ["127.0.0.1:8083:8083"]
     environment:
       SPRING_DATASOURCE_URL: jdbc:postgresql://event-db:5432/event_db
-      SPRING_DATASOURCE_USERNAME: event_user
-      SPRING_DATASOURCE_PASSWORD: event_pass
       SPRING_DATA_REDIS_HOST: redis
-      SPRING_DATA_REDIS_PORT: 6379
+      SPRING_RABBITMQ_HOST: rabbitmq
+      TICKETVAULT_INTERNALTOKEN: ${INTERNAL_TOKEN:-local-development-only-internal-token}
+      TICKETVAULT_JWTHMACSECRET: ${JWT_HMAC_SECRET:-local-development-only-jwt-signing-secret}
     depends_on:
-      event-db:
-        condition: service_started
-      redis:
-        condition: service_healthy
+      event-db: { condition: service_healthy }
+      redis: { condition: service_healthy }
+      rabbitmq: { condition: service_healthy }
+    healthcheck:
+      <<: *service-health
+      test: ["CMD", "wget", "-qO-", "http://localhost:8083/actuator/health/readiness"]
 
   booking-service:
-    build: ./booking-service
-    container_name: booking-service
-    ports:
-      - "8081:8081"
+    <<: *service
+    image: ticketvault/booking-service:local
+    build:
+      context: .
+      dockerfile: booking-service/Dockerfile
+    ports: ["127.0.0.1:8081:8081"]
     environment:
       SPRING_DATASOURCE_URL: jdbc:postgresql://booking-db:5432/booking_db
-      SPRING_DATASOURCE_USERNAME: booking_user
-      SPRING_DATASOURCE_PASSWORD: booking_pass
-      SPRING_DATA_REDIS_HOST: redis
-      SPRING_DATA_REDIS_PORT: 6379
       SPRING_RABBITMQ_HOST: rabbitmq
-      SPRING_RABBITMQ_PORT: 5672
-      SPRING_RABBITMQ_USERNAME: guest
-      SPRING_RABBITMQ_PASSWORD: guest
+      TICKETVAULT_INVENTORY_URL: http://event-inventory-service:8083
+      TICKETVAULT_INTERNALTOKEN: ${INTERNAL_TOKEN:-local-development-only-internal-token}
+      TICKETVAULT_JWTHMACSECRET: ${JWT_HMAC_SECRET:-local-development-only-jwt-signing-secret}
+      TICKETVAULT_BOOKING_HOLD: ${BOOKING_HOLD:-15m}
     depends_on:
-      booking-db:
-        condition: service_started
-      redis:
-        condition: service_healthy
-      rabbitmq:
-        condition: service_healthy
+      booking-db: { condition: service_healthy }
+      rabbitmq: { condition: service_healthy }
+      event-inventory-service: { condition: service_healthy }
+    healthcheck:
+      <<: *service-health
+      test: ["CMD", "wget", "-qO-", "http://localhost:8081/actuator/health/readiness"]
 
   notification-service:
-    build: ./notification-service
-    container_name: notification-service
-    ports:
-      - "8082:8082"
+    <<: *service
+    image: ticketvault/notification-service:local
+    build:
+      context: .
+      dockerfile: notification-service/Dockerfile
+    ports: ["127.0.0.1:8082:8082"]
     environment:
       SPRING_DATASOURCE_URL: jdbc:postgresql://notification-db:5432/notification_db
-      SPRING_DATASOURCE_USERNAME: notification_user
-      SPRING_DATASOURCE_PASSWORD: notification_pass
       SPRING_RABBITMQ_HOST: rabbitmq
-      SPRING_RABBITMQ_PORT: 5672
-      SPRING_RABBITMQ_USERNAME: guest
-      SPRING_RABBITMQ_PASSWORD: guest
     depends_on:
-      notification-db:
-        condition: service_started
-      rabbitmq:
-        condition: service_healthy
+      notification-db: { condition: service_healthy }
+      rabbitmq: { condition: service_healthy }
+    healthcheck:
+      <<: *service-health
+      test: ["CMD", "wget", "-qO-", "http://localhost:8082/actuator/health/readiness"]
 
 volumes:
+  rabbitmq-data:
   event-db-data:
   booking-db-data:
   notification-db-data:

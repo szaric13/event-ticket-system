@@ -1,0 +1,80 @@
+# Disabled. It starts only by hand, and its job is skipped unless the repository variable
+# AWS_DEPLOY_ENABLED is "true". No AWS account is connected. See docs/aws/DEPLOYMENT.md.
+name: Deploy to AWS
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Target environment
+        type: choice
+        options: [dev, prod]
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-${{ inputs.environment }}
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: vars.AWS_DEPLOY_ENABLED == 'true'
+    name: ${{ matrix.service }} to ${{ inputs.environment }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    # The AWS role trusts this environment only, so its protection rules (such as reviewers) apply.
+    environment: ${{ inputs.environment }}
+    permissions:
+      contents: read
+      id-token: write # exchanged for short-lived AWS credentials; no key is stored
+    strategy:
+      # Inventory first: Booking calls it. A failure stops the rest.
+      max-parallel: 1
+      fail-fast: true
+      matrix:
+        include:
+          - { service: inventory, module: event-inventory-service }
+          - { service: booking, module: booking-service }
+          - { service: notification, module: notification-service }
+    env:
+      AWS_REGION: eu-central-1
+      CLUSTER: ticketvault-${{ inputs.environment }}
+      SERVICE: ${{ matrix.service }}
+      MODULE: ${{ matrix.module }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+      - id: ecr
+        uses: aws-actions/amazon-ecr-login@15fdc3795efecc68a4aa05050ee88d5461c1e549 # v2.2.1
+      - name: Build and push, unless this commit was already pushed
+        env:
+          IMAGE: ${{ steps.ecr.outputs.registry }}/ticketvault-${{ inputs.environment }}/${{ matrix.service }}:${{ github.sha }}
+        run: |
+          echo "IMAGE=$IMAGE" >> "$GITHUB_ENV"
+          # Tags are immutable, so a second push of the same commit would be refused.
+          if ! docker manifest inspect "$IMAGE" > /dev/null 2>&1; then
+            docker build -f "$MODULE/Dockerfile" -t "$IMAGE" .
+            docker push "$IMAGE"
+          fi
+      - name: Roll out
+        run: |
+          # Terraform owns the task definition; only the image changes here.
+          aws ecs describe-task-definition --task-definition "$CLUSTER-$SERVICE" --query taskDefinition |
+            jq --arg image "$IMAGE" '.containerDefinitions[0].image = $image
+              | del(.taskDefinitionArn, .revision, .status, .requiresAttributes, .compatibilities,
+                    .registeredAt, .registeredBy, .deregisteredAt)' > task-definition.json
+          arn=$(aws ecs register-task-definition --cli-input-json file://task-definition.json \
+            --query taskDefinition.taskDefinitionArn --output text)
+          aws ecs update-service --cluster "$CLUSTER" --service "$SERVICE" --task-definition "$arn" > /dev/null
+          aws ecs wait services-stable --cluster "$CLUSTER" --services "$SERVICE"
+          # A rollback by the circuit breaker is also "stable", so check which version is running.
+          running=$(aws ecs describe-services --cluster "$CLUSTER" --services "$SERVICE" \
+            --query 'services[0].taskDefinition' --output text)
+          [[ "$running" == "$arn" ]] || { echo "::error::ECS rolled $SERVICE back to $running"; exit 1; }

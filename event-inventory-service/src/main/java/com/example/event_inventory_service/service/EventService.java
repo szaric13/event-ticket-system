@@ -1,68 +1,33 @@
 package com.example.event_inventory_service.service;
 
-import com.example.event_inventory_service.config.TicketsReservationScript;
+import com.example.event_inventory_service.dto.CreateEventRequest;
+import com.example.event_inventory_service.error.DomainException;
 import com.example.event_inventory_service.model.Event;
 import com.example.event_inventory_service.repository.EventRepository;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.data.redis.core.StringRedisTemplate;
-import org.springframework.data.redis.core.script.DefaultRedisScript;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 
 @Service
 public class EventService {
 
-    @Autowired
-    private EventRepository eventRepository;
+    private final EventRepository events;
 
-    @Autowired
-    private StringRedisTemplate redisTemplate;
-
-    @Autowired
-    private TicketsReservationScript ticketsReservationScript;
-
-    public Event createEvent(Event event) {
-        Event saved = eventRepository.save(event);
-
-        redisTemplate.opsForValue().set("event:" + saved.getId() + ":tickets", String.valueOf(saved.getCapacity()));
-        return saved;
+    public EventService(EventRepository events) {
+        this.events = events;
     }
 
-    public List<Map<String, Object>> getAllEventsWithAvailability() {
-        List<Event> events = eventRepository.findAll();
-        List<Map<String, Object>> result = new java.util.ArrayList<>();
-        for (Event event : events) {
-            Map<String, Object> map = new HashMap<>();
-            map.put("id", event.getId());
-            map.put("name", event.getName());
-            map.put("description", event.getDescription());
-            map.put("eventDate", event.getEventDate());
-            map.put("capacity", event.getCapacity());
-            String ticketsStr = redisTemplate.opsForValue().get("event:" + event.getId() + ":tickets");
-            int availableTickets = ticketsStr != null ? Integer.parseInt(ticketsStr) : event.getCapacity();
-            map.put("availableTickets", availableTickets);
-            result.add(map);
-        }
-        return result;
+    public Event create(CreateEventRequest request) {
+        return events.save(new Event(request.name(), request.description(), request.eventDate(), request.capacity()));
     }
 
-    public Event getEventById(Long id) {
-        return eventRepository.findById(id).orElseThrow(() -> new RuntimeException("Event not found"));
+    public List<Event> list(int page, int size) {
+        return events.findAll(PageRequest.of(page, size, Sort.by("id"))).getContent();
     }
 
-    public long reserveTickets(Long eventId, int count) {
-        DefaultRedisScript<Long> script = ticketsReservationScript.getReserveScript();
-        Long result = redisTemplate.execute(
-                script,
-                List.of("event:" + eventId + ":tickets"),
-                String.valueOf(count)
-        );
-        if (result == null) {
-            throw new RuntimeException("Redis execution error");
-        }
-        return result;
+    public Event get(Long id) {
+        return events.findById(id).orElseThrow(() -> DomainException.eventNotFound(id));
     }
 }

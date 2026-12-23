@@ -1,49 +1,49 @@
 package com.example.event_inventory_service.controller;
 
-
-import com.example.event_inventory_service.model.Event;
+import com.example.event_inventory_service.dto.CreateEventRequest;
+import com.example.event_inventory_service.dto.EventResponse;
 import com.example.event_inventory_service.service.EventService;
-import org.springframework.beans.factory.annotation.Autowired;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
 
+import java.net.URI;
 import java.util.List;
-import java.util.Map;
 
 @RestController
 @RequestMapping("/events")
 public class EventController {
 
-    @Autowired
-    private EventService eventService;
+    private final EventService eventService;
+
+    public EventController(EventService eventService) {
+        this.eventService = eventService;
+    }
 
     @PostMapping
-    public ResponseEntity<Event> createEvent(@RequestBody Event event) {
-        Event created = eventService.createEvent(event);
-        return ResponseEntity.ok(created);
+    @SecurityRequirement(name = "bearer")
+    public ResponseEntity<EventResponse> create(@Valid @RequestBody CreateEventRequest request) {
+        EventResponse created = EventResponse.from(eventService.create(request));
+        return ResponseEntity.created(URI.create("/events/" + created.id())).body(created);
     }
 
     @GetMapping
-    public ResponseEntity<List<Map<String, Object>>> getAllEvents() {
-        return ResponseEntity.ok(eventService.getAllEventsWithAvailability());
+    public List<EventResponse> list(@RequestParam(defaultValue = "0") @Min(0) int page,
+                                    @RequestParam(defaultValue = "50") @Min(1) @Max(100) int size) {
+        return eventService.list(page, size).stream().map(EventResponse::from).toList();
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<Event> getEvent(@PathVariable Long id) {
-        return ResponseEntity.ok(eventService.getEventById(id));
-    }
-
-
-    @PostMapping("/{id}/reserve")
-    public ResponseEntity<?> reserveTickets(@PathVariable Long id, @RequestBody Map<String, Integer> body) {
-        int count = body.get("count");
-        long result = eventService.reserveTickets(id, count);
-        if (result == -1) {
-            return ResponseEntity.badRequest().body("Event not found in Redis");
-        } else if (result == -2) {
-            return ResponseEntity.badRequest().body("Not enough tickets");
-        } else {
-            return ResponseEntity.ok(Map.of("remainingTickets", result));
-        }
+    public EventResponse get(@PathVariable Long id) {
+        return EventResponse.from(eventService.get(id));
     }
 }
