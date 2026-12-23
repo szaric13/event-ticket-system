@@ -57,7 +57,9 @@ services:
 
   # -------------------- APLIKATIVNI SERVISI --------------------
   event-inventory-service:
-    build: ./event-inventory-service
+    build:
+      context: .
+      dockerfile: event-inventory-service/Dockerfile
     container_name: event-inventory-service
     ports:
       - "8083:8083"
@@ -74,7 +76,9 @@ services:
         condition: service_healthy
 
   booking-service:
-    build: ./booking-service
+    build:
+      context: .
+      dockerfile: booking-service/Dockerfile
     container_name: booking-service
     ports:
       - "8081:8081"
@@ -97,7 +101,9 @@ services:
         condition: service_healthy
 
   notification-service:
-    build: ./notification-service
+    build:
+      context: .
+      dockerfile: notification-service/Dockerfile
     container_name: notification-service
     ports:
       - "8082:8082"
