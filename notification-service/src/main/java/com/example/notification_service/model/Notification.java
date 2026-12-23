@@ -1,7 +1,13 @@
 package com.example.notification_service.model;
 
-import jakarta.persistence.*;
-import java.time.LocalDateTime;
+import jakarta.persistence.Entity;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
+
+import java.time.Instant;
+import java.util.UUID;
 
 @Entity
 @Table(name = "notifications")
@@ -13,34 +19,39 @@ public class Notification {
 
     private Long bookingId;
 
+    private String userId;
+
     private String type;
 
-    @Column(length = 500)
     private String message;
 
-    private LocalDateTime timestamp;
+    private Instant timestamp;
 
-    public Notification() {}
+    /** Unique, so the database refuses a second notification for the same event. */
+    private UUID sourceEventId;
 
-    public Notification(Long bookingId, String type, String message, LocalDateTime timestamp) {
+    protected Notification() {
+    }
+
+    public Notification(UUID sourceEventId, Long bookingId, String userId, String type, String message,
+                        Instant timestamp) {
+        this.sourceEventId = sourceEventId;
         this.bookingId = bookingId;
+        this.userId = userId;
         this.type = type;
         this.message = message;
         this.timestamp = timestamp;
     }
 
-    public Long getId() { return id; }
-    public void setId(Long id) { this.id = id; }
+    public Long getBookingId() {
+        return bookingId;
+    }
 
-    public Long getBookingId() { return bookingId; }
-    public void setBookingId(Long bookingId) { this.bookingId = bookingId; }
+    public String getType() {
+        return type;
+    }
 
-    public String getType() { return type; }
-    public void setType(String type) { this.type = type; }
-
-    public String getMessage() { return message; }
-    public void setMessage(String message) { this.message = message; }
-
-    public LocalDateTime getTimestamp() { return timestamp; }
-    public void setTimestamp(LocalDateTime timestamp) { this.timestamp = timestamp; }
+    public String getMessage() {
+        return message;
+    }
 }

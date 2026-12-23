@@ -9,7 +9,7 @@ One task, one tested commit. Finding numbers refer to
 | 2 | Shared Maven parent, dependency clean-up, remove crash recording | M8–M10 | Done |
 | 3 | Inventory: durable, idempotent reservations; Flyway; validation; error contract | C2, C3, C5, M1, M2 | Done |
 | 4 | Booking: lifecycle, idempotency keys, reliable expiry, outbox, JWT | C1, C4, C6, C7, H1–H4, H6, H7 | Done |
-| 5 | Notification: idempotent consumer, dead-letter queue | H5 | To do |
+| 5 | Notification: idempotent consumer, dead-letter queue | H5 | Done |
 | 6 | Containers and one-command local stack, end-to-end smoke test | M6 | To do |
 | 7 | Terraform modules, environments and offline tests | – | To do |
 | 8 | CI: tests, images, Terraform, scanning; gated deployment workflow | M3 | To do |
