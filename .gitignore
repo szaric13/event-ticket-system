@@ -30,3 +30,5 @@ hs_err_pid*
 *.tfstate.*
 *.tfplan
 backend.hcl
+# Modules are locked by the environments that use them
+infra/terraform/modules/**/.terraform.lock.hcl
