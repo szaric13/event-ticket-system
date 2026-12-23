@@ -53,7 +53,8 @@ class ApiIT extends IntegrationTest {
                 .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
                 .andExpect(jsonPath("$.fields.name").exists())
                 .andExpect(jsonPath("$.fields.capacity").exists());
-        mvc.perform(get("/events?size=100000")).andExpect(status().isBadRequest());
+        mvc.perform(get("/events?size=100000")).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.fields.size").exists());
         mvc.perform(get("/events/9999999"))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value("EVENT_NOT_FOUND"));
