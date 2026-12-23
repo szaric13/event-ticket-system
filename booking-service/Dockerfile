@@ -16,7 +16,8 @@ RUN java -Djarmode=tools -jar booking-service/target/booking-service-*.jar extra
 
 FROM eclipse-temurin:21-jre-alpine
 WORKDIR /app
-RUN addgroup -S app && adduser -S app -G app
+# The base image lags behind Alpine's security fixes.
+RUN apk upgrade --no-cache && addgroup -S app && adduser -S app -G app
 COPY --from=build /extracted/dependencies/ ./
 COPY --from=build /extracted/spring-boot-loader/ ./
 COPY --from=build /extracted/snapshot-dependencies/ ./

@@ -12,7 +12,7 @@ One task, one tested commit. Finding numbers refer to
 | 5 | Notification: idempotent consumer, dead-letter queue | H5 | Done |
 | 6 | Containers and one-command local stack, end-to-end smoke test | M6 | Done |
 | 7 | Terraform modules, environments and offline tests | – | Done |
-| 8 | CI: tests, images, Terraform, scanning; gated deployment workflow | M3 | To do |
+| 8 | CI: tests, images, Terraform, scanning; gated deployment workflow | M3 | Done |
 | 9 | Portfolio documentation and decision records | – | To do |
 
 Tests, metrics, logging and health checks ship with the service they belong to (tasks 3–5), not as a
