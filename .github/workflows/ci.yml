@@ -93,9 +93,11 @@ jobs:
         with:
           persist-credentials: false
       - name: Scan the repository
+        # Offline, or it resolves every POM against Maven Central and gets rate limited. The image scan
+        # covers dependencies.
         run: |
           docker run --rm -v "$PWD:/repo:ro" "$TRIVY" \
-            fs --scanners secret,misconfig --severity HIGH,CRITICAL --exit-code 1 /repo
+            fs --offline-scan --scanners secret,misconfig --severity HIGH,CRITICAL --exit-code 1 /repo
       - name: Lint workflows
         run: |
           docker run --rm -v "$PWD:/repo:ro" -w /repo \
