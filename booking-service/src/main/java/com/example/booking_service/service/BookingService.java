@@ -1,84 +1,75 @@
 package com.example.booking_service.service;
 
-import com.example.booking_service.config.RabbitMQConfig;
+import com.example.booking_service.error.DomainException;
+import com.example.booking_service.inventory.InventoryClient;
 import com.example.booking_service.model.Booking;
+import com.example.booking_service.model.BookingStatus;
 import com.example.booking_service.repository.BookingRepository;
-import org.springframework.amqp.rabbit.core.RabbitTemplate;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.data.redis.core.StringRedisTemplate;
-import org.springframework.http.HttpEntity;
-import org.springframework.http.HttpHeaders;
-import org.springframework.http.MediaType;
-import org.springframework.http.ResponseEntity;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
-import org.springframework.web.client.RestTemplate;
 
-import java.time.Duration;
-import java.time.LocalDateTime;
-import java.util.Map;
-
+/**
+ * Creates a booking across two services without a distributed transaction.
+ *
+ * <p>The booking is committed before Inventory is called, so there is always a record to recover from. If
+ * the outcome stays unknown the booking remains RESERVING: the client can retry with the same key, and
+ * after a deadline {@link ExpirySweeper} abandons it and has Inventory release whatever it held.
+ */
 @Service
 public class BookingService {
 
-    @Autowired
-    private BookingRepository bookingRepository;
+    private final BookingRepository bookings;
+    private final BookingLifecycle lifecycle;
+    private final InventoryClient inventory;
 
-    @Autowired
-    private StringRedisTemplate redisTemplate;
+    public BookingService(BookingRepository bookings, BookingLifecycle lifecycle, InventoryClient inventory) {
+        this.bookings = bookings;
+        this.lifecycle = lifecycle;
+        this.inventory = inventory;
+    }
 
-    @Autowired
-    private RabbitTemplate rabbitTemplate;
+    // Deliberately not @Transactional: a transaction here would hold a connection during the HTTP call.
+    public Booking create(String userId, String idempotencyKey, Long eventId, int ticketCount) {
+        Booking booking = bookings.findByUserIdAndIdempotencyKey(userId, idempotencyKey)
+                .orElseGet(() -> begin(userId, idempotencyKey, eventId, ticketCount));
+        if (!booking.isSameRequest(eventId, ticketCount)) {
+            throw DomainException.idempotencyKeyReused();
+        }
+        if (booking.getStatus() == BookingStatus.RESERVING) {
+            booking = reserveTickets(booking);
+        }
+        return switch (booking.getStatus()) {
+            case REJECTED -> throw DomainException.refusedByInventory(booking.getRejectionCode());
+            case FAILED -> throw DomainException.bookingFailed();
+            default -> booking;
+        };
+    }
 
-    @Autowired
-    private RestTemplate restTemplate;
+    public Booking get(Long id, String userId) {
+        return bookings.findByIdAndUserId(id, userId).orElseThrow(() -> DomainException.bookingNotFound(id));
+    }
 
-    @Value("${spring.profiles.active:}")
-    private String activeProfile;
+    public Booking confirm(Long id, String userId) {
+        return lifecycle.confirm(id, userId);
+    }
 
-    private static final int RESERVATION_TTL_SECONDS = 900;
-
-    public Booking createBooking(Long userId, Long eventId, int ticketCount) {
-        String inventoryUrl = "https://event-inventory-service.onrender.com/events/" + eventId + "/reserve";
-        HttpHeaders headers = new HttpHeaders();
-        headers.setContentType(MediaType.APPLICATION_JSON);
-        Map<String, Integer> requestMap = Map.of("count", ticketCount);
-        HttpEntity<Map<String, Integer>> requestEntity = new HttpEntity<>(requestMap, headers);
-        ResponseEntity<Map> response = restTemplate.postForEntity(inventoryUrl, requestEntity, Map.class);
-
-        if (response.getStatusCode().is2xxSuccessful()) {
-            Booking booking = new Booking();
-            booking.setUserId(userId);
-            booking.setEventId(eventId);
-            booking.setTicketCount(ticketCount);
-            booking.setStatus(Booking.BookingStatus.PENDING);
-            booking.setCreatedAt(LocalDateTime.now());
-            booking = bookingRepository.save(booking);
-
-            String reservationKey = "booking:" + booking.getId();
-            String reservationData = booking.getId() + ":" + userId + ":" + eventId + ":" + ticketCount;
-            redisTemplate.opsForValue().set(reservationKey, reservationData);
-            redisTemplate.expire(reservationKey, Duration.ofSeconds(RESERVATION_TTL_SECONDS));
-            return booking;
-        } else {
-            throw new RuntimeException("Nije moguće rezervisati karte: " + response.getBody());
+    private Booking begin(String userId, String idempotencyKey, Long eventId, int ticketCount) {
+        try {
+            return lifecycle.begin(userId, idempotencyKey, eventId, ticketCount);
+        } catch (DataIntegrityViolationException e) {
+            // A concurrent request with the same key won the insert; carry on with its booking.
+            return bookings.findByUserIdAndIdempotencyKey(userId, idempotencyKey).orElseThrow(() -> e);
         }
     }
 
-    public Booking confirmBooking(Long bookingId) {
-        String reservationKey = "booking:" + bookingId;
-        if (Boolean.FALSE.equals(redisTemplate.hasKey(reservationKey))) {
-            throw new RuntimeException("Rezervacija je istekla");
+    private Booking reserveTickets(Booking booking) {
+        try {
+            inventory.reserve(booking.getReservationId(), booking.getEventId(), booking.getTicketCount());
+        } catch (InventoryClient.RefusedException e) {
+            return lifecycle.reject(booking.getId(), e.getCode());
+        } catch (InventoryClient.UnavailableException e) {
+            throw DomainException.inventoryUnavailable();
         }
-        Booking booking = bookingRepository.findById(bookingId)
-                .orElseThrow(() -> new RuntimeException("Booking not found"));
-        booking.setStatus(Booking.BookingStatus.CONFIRMED);
-        booking.setUpdatedAt(LocalDateTime.now());
-        booking = bookingRepository.save(booking);
-
-        rabbitTemplate.convertAndSend(RabbitMQConfig.EXCHANGE_NAME, "booking.confirmed", booking.getId());
-
-        redisTemplate.delete(reservationKey);
-        return booking;
+        return lifecycle.ticketsHeld(booking.getId());
     }
 }

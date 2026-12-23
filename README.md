@@ -1,423 +1,130 @@
-# 🎫 TicketVault – Distributed Event Ticket Booking System
+# TicketVault
 
-A distributed event ticket booking platform built with **Java 21**, **Spring Boot**, **Redis**, **RabbitMQ**, **PostgreSQL**, and **Docker**. The system demonstrates modern backend engineering concepts including **microservices**, **distributed systems**, **event-driven communication**, **concurrency control**, and **CI/CD**.
+[![CI](https://github.com/szaric13/event-ticket-system/actions/workflows/ci.yml/badge.svg)](https://github.com/szaric13/event-ticket-system/actions/workflows/ci.yml)
 
----
+A ticket booking backend built around one hard question: **how do you sell the last ticket exactly once**
+when requests race, clients retry, servers crash and messages arrive twice?
 
-# 🚀 Overview
+Three Spring Boot services on Java 21, with PostgreSQL, Valkey (Redis), RabbitMQ, Docker and Terraform for
+AWS.
 
-TicketVault is designed to solve two common problems in online ticketing systems:
+## Run it
 
-- Preventing **overbooking** during concurrent purchase attempts.
-- Automatically releasing unpaid ticket reservations after a configurable expiration period.
-
-The application consists of **three independent microservices**, each with its own PostgreSQL database and responsibility.
-
----
-
-# 🏗️ Architecture
-
-```
-                    +------------------+
-                    |      Client      |
-                    +------------------+
-                              |
-                              |
-                    REST API Requests
-                              |
-        ------------------------------------------
-        |                    |                  |
-        |                    |                  |
-+----------------+   +----------------+   +----------------+
-| Inventory      |   | Booking        |   | Notification   |
-| Service        |   | Service        |   | Service        |
-+----------------+   +----------------+   +----------------+
-        |                    |                  |
-   PostgreSQL          PostgreSQL         PostgreSQL
-        |                    |
-      Redis <----------------|
-        |
-   Lua Scripts
-        |
-    Ticket Inventory
-
-Booking ---- RabbitMQ ----> Notification
-```
-
----
-
-# 🧩 Microservices
-
-## 📦 Inventory Service
-
-Responsible for managing events and ticket inventory.
-
-### Responsibilities
-
-- Create events
-- Store event metadata
-- Track available tickets
-- Perform atomic ticket reservations
-- Prevent overselling
-
-### REST Endpoints
-
-| Method | Endpoint | Description |
-|----------|--------------------------|----------------|
-| GET | `/events` | List all events |
-| POST | `/events` | Create new event |
-| POST | `/events/{id}/reserve` | Reserve tickets |
-
-### Technologies
-
-- Spring Boot
-- PostgreSQL
-- Redis
-- Redis Lua Scripting
-
----
-
-## 🎟️ Booking Service
-
-Responsible for reservation lifecycle.
-
-### Responsibilities
-
-- Create booking
-- Confirm booking
-- Handle reservation expiration
-- Communicate with Inventory
-- Publish events to RabbitMQ
-
-### Booking Flow
-
-```
-Client
-   |
-POST /bookings
-   |
-Booking Service
-   |
-REST
-   |
-Inventory Service
-   |
-Redis Lua Script
-   |
-Ticket Reserved
-   |
-Booking Created (PENDING)
-   |
-Redis TTL (15 min)
-```
-
-When the booking is confirmed:
-
-```
-Booking
-   |
-CONFIRMED
-   |
-RabbitMQ
-   |
-Notification Service
-```
-
-If the booking expires:
-
-```
-Redis TTL expires
-       |
-Keyspace Notification
-       |
-Booking Status -> EXPIRED
-       |
-Inventory Restores Tickets
-       |
-RabbitMQ Event
-```
-
----
-
-## 📩 Notification Service
-
-Consumes booking events from RabbitMQ.
-
-### Responsibilities
-
-- Booking confirmation notifications
-- Booking expiration notifications
-- Store notification history
-
----
-
-# ⚡ Redis
-
-Redis is used for:
-
-- Ticket inventory
-- Reservation TTL
-- Atomic reservation logic
-
-## Why Redis?
-
-- Extremely fast (in-memory)
-- Atomic operations
-- Prevents race conditions
-- Supports expiration events
-
----
-
-# 🔒 Preventing Overbooking
-
-The application uses a **Redis Lua Script** to reserve tickets atomically.
-
-Instead of:
-
-```
-Read tickets
-↓
-
-Check availability
-↓
-
-Decrease tickets
-```
-
-which is vulnerable to race conditions,
-
-the entire operation executes inside Redis as one atomic command.
-
-Result:
-
-- No overselling
-- No double booking
-- Thread-safe reservation
-
----
-
-# ⏳ Reservation Expiration
-
-Every reservation is stored inside Redis with a **15-minute TTL**.
-
-```
-SETEX booking:15 900
-```
-
-If payment is not completed:
-
-- Redis automatically expires the key
-- Booking becomes EXPIRED
-- Reserved tickets are returned
-- Notification event is published
-
-No scheduled jobs or polling are required.
-
----
-
-# 📨 RabbitMQ
-
-RabbitMQ provides asynchronous communication between services.
-
-## Exchange
-
-```
-booking.exchange
-```
-
-## Routing Keys
-
-```
-booking.confirmed
-
-booking.expired
-```
-
-Benefits:
-
-- Loose coupling
-- Better scalability
-- Independent services
-- Reliable messaging
-
----
-
-# 🗄️ Database per Service
-
-Each microservice owns its own PostgreSQL database.
-
-```
-Inventory DB
-
-Booking DB
-
-Notification DB
-```
-
-Advantages:
-
-- Loose coupling
-- Independent deployment
-- Independent schema evolution
-- Better scalability
-
----
-
-# 🐳 Docker
-
-The project is fully containerized.
-
-## Containers
-
-Infrastructure
-
-- Redis
-- RabbitMQ
-- PostgreSQL (Inventory)
-- PostgreSQL (Booking)
-- PostgreSQL (Notification)
-
-Applications
-
-- Inventory Service
-- Booking Service
-- Notification Service
-
-Run everything with:
+You need Docker with Compose. Nothing else.
 
 ```bash
-docker compose up --build
+docker compose up --build --wait
 ```
 
----
+| | |
+|---|---|
+| Booking API | http://localhost:8081/swagger-ui.html |
+| Inventory API | http://localhost:8083/swagger-ui.html |
+| RabbitMQ console | http://localhost:15672 (`guest` / `guest`) |
 
-# ⚙️ CI/CD
+Create an event, book two tickets and confirm them:
 
-GitHub Actions automatically:
+```bash
+admin=$(scripts/dev-token.sh admin events:write)
+alice=$(scripts/dev-token.sh alice)
+```
+```bash
+curl -s localhost:8083/events -H "Authorization: Bearer $admin" \
+  -H 'Content-Type: application/json' -d '{"name":"Concert","capacity":100}'
+```
+```bash
+curl -s localhost:8081/bookings -H "Authorization: Bearer $alice" -H 'Idempotency-Key: my-first-booking' \
+  -H 'Content-Type: application/json' -d '{"eventId":1,"ticketCount":2}'
+```
+```bash
+curl -s -X POST localhost:8081/bookings/1/confirm -H "Authorization: Bearer $alice"
+```
 
-- Build the project
-- Run tests
-- Verify services
-- Prepare deployment
+Send the booking request again: you get the same booking, not two more tickets. On Windows, run the scripts
+in Git Bash.
 
-Every push triggers the pipeline automatically.
+## How it works
 
----
+```mermaid
+flowchart LR
+    client([Client])
+    subgraph Booking
+        B[Booking service] --> BDB[(PostgreSQL<br/>bookings + outbox)]
+    end
+    subgraph Inventory
+        I[Inventory service] --> IDB[(PostgreSQL<br/>events + reservations)]
+        I -.->|admission gate| R[(Valkey)]
+    end
+    subgraph Notification
+        N[Notification service] --> NDB[(PostgreSQL)]
+    end
+    client -->|JWT| B
+    client --> I
+    B -->|"1. reserve(reservationId)"| I
+    B -->|2. events from the outbox| X{{RabbitMQ<br/>booking.events}}
+    X -->|expired, failed| I
+    X -->|confirmed, expired| N
+```
 
-# ☁️ Deployment
+Booking records the request, asks Inventory to hold the tickets, and gives the customer 15 minutes to
+confirm. If they do not, the booking expires and an event tells Inventory to put the tickets back on sale.
 
-Services are deployed independently on **Render**.
+| What can go wrong | What prevents it |
+|---|---|
+| Two customers buy the last ticket | One conditional `UPDATE` decides, backed by a `CHECK` constraint |
+| Redis is down or holds a wrong number | Redis only filters hopeless requests. PostgreSQL decides |
+| A client retries after a timeout | An `Idempotency-Key` returns the original booking |
+| Booking crashes while calling Inventory | The booking is saved first. A sweep later releases whatever was held |
+| Confirm and expiry happen together | Both lock the row and check its state, so one wins |
+| Several instances expire the same booking | `FOR UPDATE SKIP LOCKED` hands each row to one instance |
+| The broker is down when a booking is confirmed | The event is stored in the same transaction and published later |
+| An event is delivered twice | Consumers recognise its ID and do nothing the second time |
+| A release arrives before the reservation it cancels | It leaves a marker that makes the late reservation fail |
+| A message can never be processed | After a few attempts it moves to a dead-letter queue |
 
-Cloud infrastructure:
+Each row is covered by a test that provokes the failure.
 
-- PostgreSQL → Neon
-- Redis → Upstash
-- RabbitMQ → CloudAMQP
+## Tests
 
----
+| Command | What it does | Needs |
+|---|---|---|
+| `./mvnw test` | Unit tests | Java 21 |
+| `./mvnw verify` | Adds integration tests on real PostgreSQL, Valkey and RabbitMQ containers | + Docker |
+| `scripts/e2e.sh` | Checks the running system from the outside | The stack, started with `BOOKING_HOLD=10s` |
+| `scripts/terraform-check.sh` | Formats, validates and tests Terraform against a mocked AWS | Terraform 1.10+ |
+| `scripts/localstack-test.sh` | Applies the network, IAM and monitoring modules to LocalStack | + Docker |
 
-# 📄 API Documentation
+Worth reading first:
+[`ReservationIT`](event-inventory-service/src/test/java/com/example/event_inventory_service/ReservationIT.java)
+races 300 buyers for 50 tickets and keeps selling correctly while Redis is frozen, and
+[`ExpiryIT`](booking-service/src/test/java/com/example/booking_service/ExpiryIT.java) races confirmation
+against expiry.
 
-Each service exposes its own Swagger UI.
+## AWS
 
-Examples:
-
-- Inventory API
-- Booking API
-- Notification API
-
-Swagger allows interactive API testing directly from the browser.
-
----
-
-# 🛠️ Tech Stack
-
-## Backend
-
-- Java 21
-- Spring Boot
-- Spring Web
-- Spring Data JPA
-- Spring Validation
-
-## Messaging
-
-- RabbitMQ
-
-## Caching
-
-- Redis
-- Redis Lua
-
-## Database
-
-- PostgreSQL
-
-## Build
-
-- Maven
-
-## DevOps
-
-- Docker
-- Docker Compose
-- GitHub Actions
+[Terraform](infra/terraform) describes ECS Fargate, an Application Load Balancer, RDS, ElastiCache and
+Amazon MQ across isolated subnets. **It has never been applied to a real AWS account.** It is validated
+offline, and [the AWS guide](docs/aws/ARCHITECTURE.md) states exactly what that does and does not prove.
 
 ## Documentation
 
-- Swagger / OpenAPI
+| | |
+|---|---|
+| [Audit of the original system](docs/architecture/CURRENT_STATE.md) | What was wrong, with reproductions |
+| [Target architecture](docs/architecture/TARGET_ARCHITECTURE.md) | The booking lifecycle and the patterns used or rejected |
+| [Decision records](docs/adr/README.md) | Why it is built this way, and what each choice costs |
+| [API](docs/API.md) · [Database](docs/DATABASE.md) | Contracts, errors, events, schemas |
+| [AWS architecture](docs/aws/ARCHITECTURE.md) · [Terraform and deployment](docs/aws/DEPLOYMENT.md) | Cloud design and usage |
+| [Upgrading](docs/UPGRADING.md) | Moving an existing deployment to this version |
+| [Render demo](docs/RENDER.md) | The free hosted demo and its Swagger pages |
+| [Troubleshooting](docs/TROUBLESHOOTING.md) | Symptoms, causes and checks |
 
----
+## Not included
 
-# ⭐ Key Features
+- **Payment.** `confirm` stands in for a payment provider's callback.
+- **Email.** Notifications are stored, not sent.
+- **A login.** Tokens come from any OpenID Connect provider. Locally, `scripts/dev-token.sh` signs them.
 
-- Distributed Microservice Architecture
-- Atomic Ticket Reservation
-- Redis Lua Scripts
-- Event-Driven Communication
-- Automatic Reservation Expiration
-- RabbitMQ Messaging
-- Independent Databases
-- Dockerized Infrastructure
-- CI/CD Pipeline
-- Live Deployment
-- Swagger Documentation
+## Author
 
----
-
-# 📚 Concepts Demonstrated
-
-- Distributed Systems
-- Microservices
-- REST APIs
-- Event-Driven Architecture
-- Concurrency Control
-- Atomic Operations
-- Asynchronous Messaging
-- Database per Service Pattern
-- Containerization
-- Continuous Integration
-- Continuous Deployment
-
----
-
-# 💡 Future Improvements
-
-- API Gateway
-- Circuit Breaker (Resilience4j)
-- Distributed Tracing
-- Prometheus & Grafana Monitoring
-- Kubernetes Deployment
-- Rate Limiting
-- OAuth2 Authentication
-- Payment Gateway Integration
-
----
-
-# 👨‍💻 Author
-
-**Strahinja Zarić**
-
-Full Stack Developer
-
-Java • Spring Boot • Distributed Systems • React
+**Strahinja Zarić** · Java, Spring Boot, distributed systems

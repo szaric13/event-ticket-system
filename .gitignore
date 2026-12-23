@@ -1,29 +1,34 @@
-# Maven
+# Build output
 target/
-!.mvn/wrapper/maven-wrapper.jar
-!**/src/main/**/target/
-!**/src/test/**/target/
 
-# IntelliJ
+# IDEs
 .idea/
 *.iml
 *.iws
 *.ipr
-
-# Eclipse
 .settings/
 .classpath
 .project
-
-# VS Code
 .vscode/
 
 # OS
 .DS_Store
 Thumbs.db
 
-# Docker volumes (ne treba nam data folderi)
-volumes/
-
-# Logs
+# Logs and JVM crash output
 *.log
+hs_err_pid*
+*.jfr
+*.hprof
+
+# Local configuration
+.env
+
+# Terraform
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+backend.hcl
+# Modules are locked by the environments that use them
+infra/terraform/modules/**/.terraform.lock.hcl
