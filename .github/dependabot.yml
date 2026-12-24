@@ -17,8 +17,10 @@ updates:
     schedule: { interval: weekly }
     ignore:
       # Stay on the Java LTS release the project is compiled for.
-      - dependency-name: "*"
+      - dependency-name: eclipse-temurin
         update-types: ["version-update:semver-major"]
+      # The tag names the JDK as well as Maven, so even a minor Maven update can change the Java release.
+      - dependency-name: maven
   - package-ecosystem: terraform
     directories: ["/infra/terraform/environments/*"]
     schedule: { interval: weekly }
