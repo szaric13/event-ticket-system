@@ -106,7 +106,7 @@ Each row is covered by a test that provokes the failure.
 ## What changed from the first version
 
 The project began as a simpler version that worked until something went wrong. An
-[audit](docs/architecture/CURRENT_STATE.md) came before the rewrite. It reproduced the first four of these faults and
+[audit](docs/AUDIT.md) came before the rewrite. It reproduced the first four of these faults and
 found the last by reading the code:
 
 | First version | Now |
@@ -158,14 +158,13 @@ offline, and [the AWS guide](docs/aws/ARCHITECTURE.md) states exactly what that 
 
 | | |
 |---|---|
-| [Audit of the original system](docs/architecture/CURRENT_STATE.md) | What was wrong, with reproductions |
-| [Target architecture](docs/architecture/TARGET_ARCHITECTURE.md) | The booking lifecycle and the patterns used or rejected |
+| [Architecture](docs/ARCHITECTURE.md) | Principles, services and the booking lifecycle |
 | [Decision records](docs/adr/README.md) | Why it is built this way, and what each choice costs |
 | [API](docs/API.md) · [Database](docs/DATABASE.md) | Contracts, errors, events, schemas |
 | [AWS architecture](docs/aws/ARCHITECTURE.md) · [Terraform and deployment](docs/aws/DEPLOYMENT.md) | Cloud design and usage |
-| [Upgrading](docs/UPGRADING.md) | Moving an existing deployment to this version |
 | [Render demo](docs/RENDER.md) | The free hosted demo and its Swagger pages |
 | [Troubleshooting](docs/TROUBLESHOOTING.md) | Symptoms, causes and checks |
+| [Audit of the first version](docs/AUDIT.md) | What was wrong, with reproductions |
 
 ## Not included
 

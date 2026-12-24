@@ -1,7 +1,7 @@
-# Current state: repository audit
+# Audit of the first version
 
-Audit of `main` at commit `9914330`. This is a snapshot of the system **before** the rework and is
-kept as a record; [TARGET_ARCHITECTURE.md](TARGET_ARCHITECTURE.md) describes where it went.
+Audit of the code as it stood in August 2026, before the rework. It is kept as a record of what was wrong and why;
+[ARCHITECTURE.md](ARCHITECTURE.md) describes the system as it is now.
 
 Findings marked **Reproduced** were observed by running the original jars against real PostgreSQL,
 Redis and RabbitMQ containers. The others come from reading the code and configuration.
