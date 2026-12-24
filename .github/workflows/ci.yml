@@ -35,6 +35,10 @@ jobs:
           distribution: temurin
           java-version: '21'
           cache: maven
+          # One cache per service. A shared one holds only the libraries of whichever job saved it first.
+          cache-dependency-path: |
+            pom.xml
+            ${{ matrix.service }}/pom.xml
       # Testcontainers starts PostgreSQL, Valkey and RabbitMQ.
       - run: ./mvnw -B -ntp -pl ${{ matrix.service }} verify
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
