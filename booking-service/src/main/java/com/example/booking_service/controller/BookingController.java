@@ -7,6 +7,8 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import org.springframework.security.core.annotation.CurrentSecurityContext;
@@ -16,7 +18,10 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+
+import java.util.List;
 
 @RestController
 @RequestMapping("/bookings")
@@ -38,6 +43,15 @@ public class BookingController {
             @Valid @RequestBody CreateBookingRequest request) {
         return BookingResponse.from(
                 bookingService.create(userId, idempotencyKey, request.eventId(), request.ticketCount()));
+    }
+
+    @Operation(summary = "List your bookings, newest first")
+    @GetMapping
+    public List<BookingResponse> list(
+            @Parameter(hidden = true) @CurrentSecurityContext(expression = "authentication.name") String userId,
+            @RequestParam(defaultValue = "0") @Min(0) int page,
+            @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size) {
+        return bookingService.list(userId, page, size).stream().map(BookingResponse::from).toList();
     }
 
     @GetMapping("/{id}")

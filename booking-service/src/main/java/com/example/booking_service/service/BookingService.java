@@ -6,7 +6,10 @@ import com.example.booking_service.model.Booking;
 import com.example.booking_service.model.BookingStatus;
 import com.example.booking_service.repository.BookingRepository;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
+
+import java.util.List;
 
 /**
  * Creates a booking across two services without a distributed transaction.
@@ -47,6 +50,11 @@ public class BookingService {
 
     public Booking get(Long id, String userId) {
         return bookings.findByIdAndUserId(id, userId).orElseThrow(() -> DomainException.bookingNotFound(id));
+    }
+
+    /** Newest first. */
+    public List<Booking> list(String userId, int page, int size) {
+        return bookings.findByUserIdOrderByIdDesc(userId, PageRequest.of(page, size));
     }
 
     public Booking confirm(Long id, String userId) {

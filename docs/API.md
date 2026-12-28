@@ -10,6 +10,7 @@ All endpoints need a bearer token. Users see only their own bookings.
 | Request | Purpose | Success |
 |---|---|---|
 | `POST /bookings` | Hold tickets | `200` with the booking, `PENDING` |
+| `GET /bookings?page=0&size=20` | List your bookings, newest first. At most 100 per page | `200` |
 | `GET /bookings/{id}` | Read a booking | `200` |
 | `POST /bookings/{id}/confirm` | Confirm before `expiresAt`. Safe to repeat | `200`, `CONFIRMED` |
 

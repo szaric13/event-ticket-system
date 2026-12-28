@@ -2,6 +2,7 @@ package com.example.booking_service.repository;
 
 import com.example.booking_service.model.Booking;
 import jakarta.persistence.LockModeType;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
@@ -15,6 +16,8 @@ public interface BookingRepository extends JpaRepository<Booking, Long> {
     Optional<Booking> findByUserIdAndIdempotencyKey(String userId, String idempotencyKey);
 
     Optional<Booking> findByIdAndUserId(Long id, String userId);
+
+    List<Booking> findByUserIdOrderByIdDesc(String userId, Pageable page);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select b from Booking b where b.id = :id")

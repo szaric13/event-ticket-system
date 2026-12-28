@@ -17,6 +17,7 @@ import static com.example.booking_service.InventoryStub.PROXY_404;
 import static com.example.booking_service.InventoryStub.SOLD_OUT;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
+import static org.hamcrest.Matchers.contains;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -125,6 +126,23 @@ class BookingApiIT extends IntegrationTest {
         confirm("mallory", id).andExpect(status().isNotFound());
         mvc.perform(get("/bookings/" + id)).andExpect(status().isUnauthorized());
         assertThat(statusOf(id)).isEqualTo("PENDING");
+    }
+
+    @Test
+    void listsOnlyTheCallersBookingsNewestFirst() throws Exception {
+        String user = "list-" + newKey();
+        long first = createPending(user);
+        long second = createPending(user);
+        long third = createPending(user);
+        createPending("mallory");
+
+        mvc.perform(get("/bookings").with(jwt().jwt(j -> j.subject(user)))).andExpect(status().isOk())
+                .andExpect(jsonPath("$[*].id").value(contains((int) third, (int) second, (int) first)));
+        mvc.perform(get("/bookings?page=1&size=2").with(jwt().jwt(j -> j.subject(user)))).andExpect(status().isOk())
+                .andExpect(jsonPath("$[*].id").value(contains((int) first)));
+        mvc.perform(get("/bookings?size=101").with(jwt())).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.fields.size").exists());
+        mvc.perform(get("/bookings")).andExpect(status().isUnauthorized());
     }
 
     @Test
