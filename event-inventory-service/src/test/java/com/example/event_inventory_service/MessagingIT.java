@@ -41,6 +41,17 @@ class MessagingIT extends IntegrationTest {
     }
 
     @Test
+    void cancelledBookingsReturnTheirTickets() {
+        Long event = createEvent(10);
+        UUID id = UUID.randomUUID();
+        reservations.reserve(id, event, 4);
+
+        publish("booking.cancelled", "{\"reservationId\":\"%s\",\"eventId\":%d}".formatted(id, event));
+
+        await().atMost(Duration.ofSeconds(10)).until(() -> reserved(event) == 0);
+    }
+
+    @Test
     void unprocessableMessagesAreDeadLetteredAndDoNotBlockTheQueue() {
         Long event = createEvent(10);
         UUID id = UUID.randomUUID();

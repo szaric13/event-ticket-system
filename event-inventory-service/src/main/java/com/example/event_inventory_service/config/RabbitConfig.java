@@ -34,8 +34,10 @@ public class RabbitConfig {
         Queue deadLetterQueue = QueueBuilder.durable(RELEASE_DEAD_LETTER_QUEUE).quorum().build();
         Binding expired = BindingBuilder.bind(queue).to(exchange).with("booking.expired");
         Binding failed = BindingBuilder.bind(queue).to(exchange).with("booking.failed");
+        Binding cancelled = BindingBuilder.bind(queue).to(exchange).with("booking.cancelled");
         Binding dead = BindingBuilder.bind(deadLetterQueue).to(deadLetters).with(RELEASE_DEAD_LETTER_QUEUE);
-        return new Declarables(exchange, deadLetters, queue, deadLetterQueue, expired, failed, dead);
+        return new Declarables(exchange, deadLetters, queue, deadLetterQueue, expired, failed, cancelled,
+                dead);
     }
 
     @Bean

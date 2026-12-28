@@ -11,7 +11,7 @@ import org.springframework.util.Assert;
 
 import java.util.UUID;
 
-/** Returns tickets to sale when a booking expires or fails. Safe to receive the same event repeatedly. */
+/** Returns tickets to sale when a booking expires, fails or is cancelled. Safe to receive the same event repeatedly. */
 @Component
 public class BookingEndedListener {
 
