@@ -44,7 +44,9 @@ public class SecurityConfig {
     SecurityFilterChain publicApi(HttpSecurity http) {
         return stateless(http)
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers(HttpMethod.GET, "/events", "/events/*", "/ping").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/events", "/events/*").permitAll()
+                        // Any method: uptime monitors usually send HEAD.
+                        .requestMatchers("/ping").permitAll()
                         .requestMatchers(HttpMethod.POST, "/events").hasAuthority("SCOPE_events:write")
                         .requestMatchers("/swagger-ui.html", "/swagger-ui/**", "/api-docs", "/api-docs/**").permitAll()
                         // Reachable inside the network only; the load balancer does not route /actuator.
