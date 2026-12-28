@@ -34,6 +34,13 @@ JWT_HMAC_SECRET='<secret>' scripts/dev-token.sh admin events:write
 
 Anyone with that secret can create tokens for any user, so share tokens, which last an hour, and never the secret.
 
+## Keeping it awake
+
+Point an uptime monitor at `/actuator/health/liveness` on each service, every 10 minutes. That path does not query the
+database. Limit the monitor to the hours when someone may look: Render grants 750 instance hours a month to all free
+services in a workspace together and suspends them all when the hours run out, and three services around the clock need
+about 2,200. While any service is awake Neon is too, and its free plan has a monthly compute limit of its own.
+
 ## Limits of the free plan
 
 - Idle services sleep, and the first request then waits for a start that takes minutes. Open Inventory before you
