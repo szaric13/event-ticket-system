@@ -96,7 +96,7 @@ confirm. If they do not, the booking expires and an event tells Inventory to put
 | Confirm and expiry happen together | Both lock the row and check its state, so one wins |
 | Several instances expire the same booking | `FOR UPDATE SKIP LOCKED` hands each row to one instance |
 | The broker is down when a booking is confirmed | The event is stored in the same transaction and published later |
-| The broker rejects its credentials | Inventory starts and serves requests anyway, and keeps reconnecting |
+| The broker rejects its credentials | Consumers start anyway and keep reconnecting |
 | An event is delivered twice | Consumers recognise its ID and do nothing the second time |
 | A release arrives before the reservation it cancels | It leaves a marker that makes the late reservation fail |
 | A message can never be processed | After a few attempts it moves to a dead-letter queue |
@@ -132,8 +132,6 @@ Worth reading first:
 races 300 buyers for 50 tickets and keeps selling correctly while Redis is frozen, and
 [`ExpiryIT`](booking-service/src/test/java/com/example/booking_service/ExpiryIT.java) races confirmation
 against expiry.
-
-50 unit and integration tests run on every push.
 
 ## CI/CD
 

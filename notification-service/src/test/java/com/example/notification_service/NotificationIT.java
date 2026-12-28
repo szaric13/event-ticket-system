@@ -9,12 +9,14 @@ import org.springframework.amqp.core.MessageBuilder;
 import org.springframework.amqp.core.MessageProperties;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.web.client.RestClient;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
@@ -109,6 +111,24 @@ class NotificationIT {
 
         assertThat(legacy.sql("SELECT count(*) FROM notifications WHERE source_event_id IS NULL")
                 .query(Integer.class).single()).isEqualTo(2);
+    }
+
+    /** Hosted brokers revoke credentials when an idle instance is deleted. The service must outlive that. */
+    @Test
+    void startsWhenTheBrokerRejectsItsCredentials() {
+        try (var context = new SpringApplicationBuilder(NotificationServiceApplication.class).run(
+                "--server.port=0",
+                "--spring.datasource.url=" + POSTGRES.getJdbcUrl(),
+                "--spring.datasource.username=" + POSTGRES.getUsername(),
+                "--spring.datasource.password=" + POSTGRES.getPassword(),
+                "--spring.rabbitmq.host=" + RABBIT.getHost(),
+                "--spring.rabbitmq.port=" + RABBIT.getAmqpPort(),
+                "--spring.rabbitmq.password=revoked")) {
+            var api = RestClient.create("http://localhost:" + context.getEnvironment().getProperty("local.server.port"));
+
+            assertThat(api.get().uri("/actuator/health/readiness").retrieve().toBodilessEntity()
+                    .getStatusCode().value()).isEqualTo(200);
+        }
     }
 
     @Test
