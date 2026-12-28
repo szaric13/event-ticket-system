@@ -43,6 +43,7 @@ book() { # event, count, idempotency key
         -H 'Content-Type: application/json' -d "{\"eventId\":$1,\"ticketCount\":$2}"
 }
 confirm() { curl -s -X POST "$booking/bookings/$1/confirm" -H "Authorization: Bearer $alice"; }
+cancel() { curl -s -X POST "$booking/bookings/$1/cancel" -H "Authorization: Bearer $alice"; }
 status() { curl -s "$booking/bookings/$1" -H "Authorization: Bearer $alice" | field status; }
 available() { curl -s "$inventory/events/$1" | field availableTickets; }
 notifications() {
@@ -65,6 +66,12 @@ eventually "the booking expires" EXPIRED status "$second"
 eventually "exactly its tickets return to sale" 8 available "$event"
 eventually "the user is notified of the expiry" EXPIRED notifications "$second"
 expect "it can no longer be confirmed" BOOKING_NOT_CONFIRMABLE "$(confirm "$second" | field code)"
+
+echo "== Cancel"
+third=$(book "$event" 4 "$run-c" | field id)
+expect "tickets are held" 4 "$(available "$event")"
+expect "the booking is cancelled" CANCELLED "$(cancel "$third" | field status)"
+eventually "its tickets return to sale" 8 available "$event"
 
 echo "== 100 customers, 20 tickets"
 event=$(create_event 20)
