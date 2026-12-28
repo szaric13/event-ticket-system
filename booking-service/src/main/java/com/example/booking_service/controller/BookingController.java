@@ -68,4 +68,12 @@ public class BookingController {
             @PathVariable Long id) {
         return BookingResponse.from(bookingService.confirm(id, userId));
     }
+
+    @Operation(summary = "Cancel a held booking and return its tickets to sale")
+    @PostMapping("/{id}/cancel")
+    public BookingResponse cancel(
+            @Parameter(hidden = true) @CurrentSecurityContext(expression = "authentication.name") String userId,
+            @PathVariable Long id) {
+        return BookingResponse.from(bookingService.cancel(id, userId));
+    }
 }

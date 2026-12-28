@@ -30,14 +30,16 @@ stateDiagram-v2
     RESERVING --> REJECTED: sold out or unknown event
     RESERVING --> FAILED: outcome still unknown at the deadline
     PENDING --> CONFIRMED: confirmed before expires_at
+    PENDING --> CANCELLED: given up by the customer
     PENDING --> EXPIRED: expires_at passed
     CONFIRMED --> [*]
+    CANCELLED --> [*]
     EXPIRED --> [*]
     REJECTED --> [*]
     FAILED --> [*]
 ```
 
-`FAILED`, `REJECTED` and `EXPIRED` all publish an event that makes Inventory release any hold. A refusal
+`CANCELLED`, `EXPIRED`, `REJECTED` and `FAILED` all publish an event that makes Inventory release any hold. A refusal
 needs this too, because a concurrent retry with the same reservation ID may have succeeded. `CONFIRMED` and
 `EXPIRED` also notify the user.
 

@@ -16,6 +16,7 @@ import java.util.UUID;
 public class Outbox {
 
     public static final String BOOKING_CONFIRMED = "booking.confirmed";
+    public static final String BOOKING_CANCELLED = "booking.cancelled";
     public static final String BOOKING_EXPIRED = "booking.expired";
     /** The booking never came to hold tickets as far as we know; Inventory must release them if it did. */
     public static final String BOOKING_FAILED = "booking.failed";

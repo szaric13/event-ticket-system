@@ -80,7 +80,7 @@ flowchart LR
     client --> I
     B -->|"1. reserve(reservationId)"| I
     B -->|2. events from the outbox| X{{RabbitMQ<br/>booking.events}}
-    X -->|expired, failed| I
+    X -->|expired, cancelled, failed| I
     X -->|confirmed, expired| N
 ```
 

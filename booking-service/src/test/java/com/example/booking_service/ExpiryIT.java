@@ -79,6 +79,28 @@ class ExpiryIT extends IntegrationTest {
     }
 
     @Test
+    void confirmingAndCancellingAtTheSameMomentHasOneWinner() throws Exception {
+        List<Long> ids = new ArrayList<>();
+        List<Callable<Integer>> calls = new ArrayList<>();
+        for (int i = 0; i < 40; i++) {
+            long id = createPending("alice");
+            ids.add(id);
+            calls.add(() -> confirm("alice", id).andReturn().getResponse().getStatus());
+            calls.add(() -> cancel("alice", id).andReturn().getResponse().getStatus());
+        }
+        try (var pool = Executors.newFixedThreadPool(8)) {
+            for (var result : pool.invokeAll(calls)) {
+                assertThat(result.get()).isIn(200, 409);
+            }
+        }
+
+        assertThat(ids).allSatisfy(id -> {
+            assertThat(statusOf(id)).isIn("CONFIRMED", "CANCELLED");
+            assertThat(recordedEvents(id)).containsExactly("booking." + statusOf(id).toLowerCase());
+        });
+    }
+
+    @Test
     void aBookingThatNeverHeardFromInventoryIsAbandonedAndReleased() throws Exception {
         INVENTORY.willReply(InventoryStub.ERROR, InventoryStub.ERROR);
         String key = newKey();

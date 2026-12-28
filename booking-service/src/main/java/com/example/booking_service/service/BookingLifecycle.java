@@ -80,15 +80,27 @@ public class BookingLifecycle {
     /** Confirming twice is not an error: the client may be retrying after a lost response. */
     @Transactional
     public Booking confirm(Long id, String userId) {
-        Booking booking = bookings.lockById(id)
-                .filter(b -> b.getUserId().equals(userId))
-                .orElseThrow(() -> DomainException.bookingNotFound(id));
+        Booking booking = lockOwned(id, userId);
         Instant now = now();
         if (booking.confirm(now)) {
             outbox.append(Outbox.BOOKING_CONFIRMED, booking, now);
             record(booking);
         } else if (booking.getStatus() != BookingStatus.CONFIRMED) {
             throw DomainException.notConfirmable();
+        }
+        return booking;
+    }
+
+    /** Cancelling twice is not an error either. The sweep and confirm take the same lock, so only one of them wins. */
+    @Transactional
+    public Booking cancel(Long id, String userId) {
+        Booking booking = lockOwned(id, userId);
+        Instant now = now();
+        if (booking.cancel(now)) {
+            outbox.append(Outbox.BOOKING_CANCELLED, booking, now);
+            record(booking);
+        } else if (booking.getStatus() != BookingStatus.CANCELLED) {
+            throw DomainException.notCancellable();
         }
         return booking;
     }
@@ -110,6 +122,12 @@ public class BookingLifecycle {
 
     private Booking lock(Long id) {
         return bookings.lockById(id).orElseThrow(() -> DomainException.bookingNotFound(id));
+    }
+
+    private Booking lockOwned(Long id, String userId) {
+        return bookings.lockById(id)
+                .filter(b -> b.getUserId().equals(userId))
+                .orElseThrow(() -> DomainException.bookingNotFound(id));
     }
 
     private void record(Booking booking) {

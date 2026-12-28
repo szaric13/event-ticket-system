@@ -13,6 +13,7 @@ All endpoints need a bearer token. Users see only their own bookings.
 | `GET /bookings?page=0&size=20` | List your bookings, newest first. At most 100 per page | `200` |
 | `GET /bookings/{id}` | Read a booking | `200` |
 | `POST /bookings/{id}/confirm` | Confirm before `expiresAt`. Safe to repeat | `200`, `CONFIRMED` |
+| `POST /bookings/{id}/cancel` | Give up a `PENDING` booking. Safe to repeat | `200`, `CANCELLED` |
 
 `POST /bookings` takes `{"eventId": 1, "ticketCount": 2}`, with 1 to 10 tickets, and requires an
 **`Idempotency-Key`** header of up to 64 characters. Generate one per purchase and reuse it for every retry of
@@ -25,7 +26,7 @@ that purchase.
 | `409 BOOKING_FAILED` | Start again with a **new** key |
 | `422 IDEMPOTENCY_KEY_REUSED` | Fix the client: the key was used for a different request |
 
-A repeated request returns the booking as it is now, which may be `CONFIRMED` or `EXPIRED`.
+A repeated request returns the booking as it is now, which may be `CONFIRMED`, `CANCELLED` or `EXPIRED`.
 
 ## Inventory (port 8083)
 
@@ -65,6 +66,7 @@ Published to the topic exchange `booking.events`, as JSON, at least once and in 
 | Routing key | Meaning | Consumed by |
 |---|---|---|
 | `booking.confirmed` | The customer confirmed | Notification |
+| `booking.cancelled` | The customer gave up the hold | Inventory |
 | `booking.expired` | The hold ran out | Notification, Inventory |
 | `booking.failed` | Refused or abandoned; release any hold | Inventory |
 

@@ -61,6 +61,10 @@ public class BookingService {
         return lifecycle.confirm(id, userId);
     }
 
+    public Booking cancel(Long id, String userId) {
+        return lifecycle.cancel(id, userId);
+    }
+
     private Booking begin(String userId, String idempotencyKey, Long eventId, int ticketCount) {
         try {
             return lifecycle.begin(userId, idempotencyKey, eventId, ticketCount);

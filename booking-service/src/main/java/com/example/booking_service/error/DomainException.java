@@ -44,6 +44,11 @@ public class DomainException extends RuntimeException {
                 "The booking has expired or was never completed");
     }
 
+    public static DomainException notCancellable() {
+        return new DomainException(HttpStatus.CONFLICT, "BOOKING_NOT_CANCELLABLE",
+                "Only a booking that is waiting for confirmation can be cancelled");
+    }
+
     public HttpStatus getStatus() {
         return status;
     }

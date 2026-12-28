@@ -129,6 +129,29 @@ class BookingApiIT extends IntegrationTest {
     }
 
     @Test
+    void cancellingPublishesOneReleaseAndIsFinal() throws Exception {
+        long id = createPending("alice");
+        cancel("mallory", id).andExpect(status().isNotFound());
+
+        cancel("alice", id).andExpect(status().isOk()).andExpect(jsonPath("$.status").value("CANCELLED"));
+        cancel("alice", id).andExpect(status().isOk());
+        confirm("alice", id).andExpect(status().isConflict());
+
+        await().until(() -> !published.of(id).isEmpty());
+        assertThat(recordedEvents(id)).containsExactly("booking.cancelled");
+    }
+
+    @Test
+    void aConfirmedBookingCannotBeCancelled() throws Exception {
+        long id = createPending("alice");
+        confirm("alice", id).andExpect(status().isOk());
+
+        cancel("alice", id).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("BOOKING_NOT_CANCELLABLE"));
+        assertThat(recordedEvents(id)).containsExactly("booking.confirmed");
+    }
+
+    @Test
     void listsOnlyTheCallersBookingsNewestFirst() throws Exception {
         String user = "list-" + newKey();
         long first = createPending(user);

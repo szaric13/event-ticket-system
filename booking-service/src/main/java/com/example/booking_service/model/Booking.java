@@ -86,6 +86,11 @@ public class Booking {
         return status == BookingStatus.PENDING && now.isBefore(expiresAt) && moveTo(BookingStatus.CONFIRMED, now);
     }
 
+    /** Only a hold can be cancelled. Undoing a confirmed booking would need a refund. */
+    public boolean cancel(Instant now) {
+        return status == BookingStatus.PENDING && moveTo(BookingStatus.CANCELLED, now);
+    }
+
     /** Ends an open booking whose deadline has passed. */
     public boolean lapse(Instant now) {
         if (now.isBefore(expiresAt)) {

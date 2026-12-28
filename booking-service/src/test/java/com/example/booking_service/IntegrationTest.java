@@ -90,6 +90,10 @@ abstract class IntegrationTest {
         return mvc.perform(post("/bookings/" + id + "/confirm").with(jwt().jwt(j -> j.subject(user))));
     }
 
+    ResultActions cancel(String user, long id) throws Exception {
+        return mvc.perform(post("/bookings/" + id + "/cancel").with(jwt().jwt(j -> j.subject(user))));
+    }
+
     long createPending(String user) throws Exception {
         return idOf(create(user, newKey(), 1, 2).andReturn());
     }
