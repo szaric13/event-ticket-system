@@ -37,6 +37,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 @SpringBootTest(properties = {
         "ticketvault.internal-token=test-internal-token-0123456789-0123456789",
         "ticketvault.jwt-hmac-secret=test-secret-test-secret-test-secret",
+        "ticketvault.demo.enabled=true",
         "ticketvault.booking.sweep-interval=100ms",
         "ticketvault.outbox.interval=100ms",
         "ticketvault.outbox.confirm-timeout=1s",

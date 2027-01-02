@@ -27,6 +27,7 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/bookings", "/bookings/**").authenticated()
                         .requestMatchers("/ping").permitAll()
+                        .requestMatchers("/", "/index.html", "/demo/**").permitAll()
                         .requestMatchers("/swagger-ui.html", "/swagger-ui/**", "/api-docs", "/api-docs/**").permitAll()
                         // Reachable inside the network only; the load balancer does not route /actuator.
                         .requestMatchers("/actuator/**").permitAll()

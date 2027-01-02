@@ -17,13 +17,15 @@ Three Spring Boot services on Java 21. The system runs live on Render and on you
 
 ## Live demo
 
+**[Book a ticket](https://booking-service-4f5b.onrender.com/)**, no account needed. The APIs behind the page:
+
 | | |
 |---|---|
 | Inventory API | https://event-inventory-service.onrender.com/swagger-ui.html |
 | Booking API | https://booking-service-4f5b.onrender.com/swagger-ui.html |
 
-It uses free plans, so idle services sleep and the first page can take a minute or two to open. `GET /events` is open to
-everyone; creating events and booking need a token from the owner. To try everything yourself, run it locally.
+It uses free plans, so idle services sleep and the first page can take a minute or two to open. The page gives every
+visitor a guest session. Creating events needs a token from the owner; to try that too, run it locally.
 [How the demo is set up](docs/RENDER.md).
 
 ## Run it
@@ -36,11 +38,12 @@ docker compose up --build --wait
 
 | | |
 |---|---|
+| Demo page | http://localhost:8081 |
 | Booking API | http://localhost:8081/swagger-ui.html |
 | Inventory API | http://localhost:8083/swagger-ui.html |
 | RabbitMQ console | http://localhost:15672 (`guest` / `guest`) |
 
-Create an event, book two tickets and confirm them:
+Create an event, book two tickets and confirm them. The event also appears on the demo page:
 
 ```bash
 admin=$(scripts/dev-token.sh admin events:write)

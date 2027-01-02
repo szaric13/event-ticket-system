@@ -57,6 +57,10 @@ services:
       # Free services cannot receive private traffic, so this is the public address.
       - key: TICKETVAULT_INVENTORY_URL
         value: https://event-inventory-service.onrender.com
+      - key: TICKETVAULT_DEMO_ENABLED
+        value: "true"
+      - key: TICKETVAULT_DEMO_INVENTORYURL
+        value: https://event-inventory-service.onrender.com
       # A fraction of a CPU answers slowly, above all right after a start.
       - key: SPRING_HTTP_CLIENTS_READTIMEOUT
         value: 15s

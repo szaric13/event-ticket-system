@@ -117,6 +117,7 @@ services:
       TICKETVAULT_INVENTORY_URL: http://event-inventory-service:8083
       TICKETVAULT_INTERNALTOKEN: ${INTERNAL_TOKEN:-local-development-only-internal-token}
       TICKETVAULT_JWTHMACSECRET: ${JWT_HMAC_SECRET:-local-development-only-jwt-signing-secret}
+      TICKETVAULT_DEMO_ENABLED: "true"
       TICKETVAULT_BOOKING_HOLD: ${BOOKING_HOLD:-15m}
     depends_on:
       booking-db: { condition: service_healthy }

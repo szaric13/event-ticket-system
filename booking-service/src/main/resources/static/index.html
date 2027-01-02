@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TicketVault demo</title>
+<link rel="icon" href="data:,">
+<style>
+:root { color-scheme: light; --coral: #d43a2a; --ink: #241c33; --soft: #6b6279; --paper: #fff; --ground: #fbe3dc; --ok: #1c7a5a; }
+* { box-sizing: border-box; min-width: 0; }
+body { margin: 0; background: var(--ground); color: var(--ink); font: 16px/1.5 "Avenir Next", "Segoe UI", system-ui, sans-serif; }
+header, main, footer { padding-inline: max(5vw, 16px, (100vw - 1080px) / 2); }
+header { background: var(--coral); color: #fff; padding-block: 36px 92px; }
+h1, header p { margin: 0; }
+h1 { font-size: clamp(32px, 5vw, 50px); line-height: 1.05; letter-spacing: -.02em; }
+header p { font-size: 18px; margin-top: 12px; }
+main { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 32px; margin-top: -64px; }
+h2 { font-size: 20px; margin: 0 0 12px; }
+main h2 { color: #fff; }
+#status { background: var(--paper); border-radius: 12px; padding: 16px 20px; margin: 0 0 14px; }
+#status:empty { display: none; }
+.ticket { display: grid; grid-template-columns: minmax(0, 1fr) 148px; background: var(--paper); border-radius: 12px; margin-bottom: 14px;
+  -webkit-mask: radial-gradient(circle 9px at calc(100% - 148px) 0, #0000 98%, #000) top / 100% 51% no-repeat, radial-gradient(circle 9px at calc(100% - 148px) 100%, #0000 98%, #000) bottom / 100% 51% no-repeat;
+  mask: radial-gradient(circle 9px at calc(100% - 148px) 0, #0000 98%, #000) top / 100% 51% no-repeat, radial-gradient(circle 9px at calc(100% - 148px) 100%, #0000 98%, #000) bottom / 100% 51% no-repeat; }
+.ticket > div { padding: 18px 20px; }
+.ticket h3 { margin: 0; font-size: 19px; line-height: 1.25; overflow-wrap: anywhere; }
+.ticket p { margin: 4px 0 0; color: var(--soft); }
+.stub { border-left: 2px dashed #e6cfc8; display: grid; gap: 8px; align-content: center; }
+.left { font-weight: 700; color: var(--ink); }
+button, select { font: inherit; min-height: 44px; border-radius: 8px; border: 2px solid var(--ink); background: #fff; color: var(--ink); padding: 0 8px; width: 100%; }
+button { cursor: pointer; font-weight: 700; }
+button.main { background: var(--ink); color: #fff; }
+button:disabled { opacity: .45; cursor: default; }
+:focus-visible { outline: 3px solid var(--coral); outline-offset: 2px; }
+.booking { background: var(--paper); border-radius: 12px; padding: 16px 20px; margin-bottom: 14px; }
+.booking h3 { margin: 0; font-size: 17px; overflow-wrap: anywhere; }
+.booking p { margin: 2px 0 0; color: var(--soft); }
+.booking .state { color: var(--ink); font-weight: 700; }
+.booking .state.CONFIRMED { color: var(--ok); }
+.actions { display: flex; gap: 8px; margin-top: 12px; }
+footer { padding-block: 20px 40px; }
+footer p { max-width: 68ch; }
+a { color: inherit; }
+@media (max-width: 760px) { main { grid-template-columns: minmax(0, 1fr); } #mine h2 { color: var(--ink); } }
+</style>
+</head>
+<body>
+<header>
+  <h1>TicketVault</h1>
+  <p>Hold a ticket, then confirm it or give it back. No account needed, and nothing is charged.</p>
+</header>
+<main>
+  <section id="sale" aria-labelledby="sale-title">
+    <h2 id="sale-title">On sale</h2>
+    <p id="status" role="status">Loading events…</p>
+    <div id="events"></div>
+  </section>
+  <section id="mine" aria-labelledby="mine-title">
+    <h2 id="mine-title">Your bookings</h2>
+    <div id="bookings"></div>
+  </section>
+</main>
+<footer>
+  <p>This page is a demo for the API behind it. Two people can press Book for the last ticket at the same moment, and only one gets it.
+  Tickets you do not confirm in time go back on sale.</p>
+  <p><a href="https://github.com/szaric13/event-ticket-system">Source code</a> · <a href="/swagger-ui.html">API documentation</a></p>
+</footer>
+<script>
+{
+  const $ = id => document.getElementById(id);
+  const wait = ms => new Promise(done => setTimeout(done, ms));
+  let session, events = [], bookings = [], busy = false;
+  const MESSAGES = {
+    SOLD_OUT: 'Those tickets have just been taken. Try fewer.',
+    BOOKING_NOT_CONFIRMABLE: 'Too late: this booking is no longer held.',
+    BOOKING_NOT_CANCELLABLE: 'This booking can no longer be cancelled.',
+  };
+  const STATES = {
+    RESERVING: 'Waiting for an answer', PENDING: 'Held for you', CONFIRMED: 'Confirmed', CANCELLED: 'Cancelled',
+    EXPIRED: 'Expired', REJECTED: 'Sold out', FAILED: 'Not completed',
+  };
+
+  // Text goes in through textContent only: event names come from the API.
+  const el = (tag, props = {}, ...children) => {
+    const node = Object.assign(document.createElement(tag), props);
+    node.append(...children);
+    return node;
+  };
+  const say = text => { $('status').textContent = text; };
+
+  async function startSession() {
+    const saved = JSON.parse(localStorage.getItem('session') || 'null');
+    if (saved && Date.parse(saved.expiresAt) > Date.now() + 60000) { session = saved; return; }
+    const response = await fetch('/demo/session', { method: 'POST' });
+    if (!response.ok) throw new Error('Guest sessions are switched off on this server.');
+    session = await response.json();
+    localStorage.setItem('session', JSON.stringify(session));
+  }
+
+  async function api(path, options = {}) {
+    const send = () => fetch(path, { ...options, headers: { ...options.headers, Authorization: 'Bearer ' + session.token } });
+    let response = await send();
+    if (response.status === 401) {
+      localStorage.removeItem('session');
+      await startSession();
+      response = await send();
+    }
+    const body = await response.json().catch(() => ({}));
+    if (!response.ok) throw Object.assign(new Error(MESSAGES[body.code] || body.detail || 'Something went wrong. Try again.'), { status: response.status });
+    return body;
+  }
+
+  // The hosted services sleep when idle, and waking one takes a minute or two.
+  async function loadEvents() {
+    for (let attempt = 0; attempt < 40; attempt++) {
+      try {
+        const response = await fetch(session.inventoryUrl + '/events?size=100');
+        if (response.ok) { events = await response.json(); return; }
+      } catch { /* not awake yet */ }
+      say('Waking up the ticket service. This can take two minutes after a quiet spell.');
+      await wait(4000);
+    }
+    throw new Error('The ticket service did not answer. Reload the page to try again.');
+  }
+
+  async function book(event, ticketCount) {
+    // One key for all attempts: a retry after a lost answer can never hold tickets twice.
+    const headers = { 'Content-Type': 'application/json', 'Idempotency-Key': crypto.randomUUID?.() ?? String(Math.random()).slice(2) + Date.now() };
+    for (let attempt = 1; ; attempt++) {
+      try {
+        return await api('/bookings', { method: 'POST', headers, body: JSON.stringify({ eventId: event.id, ticketCount }) });
+      } catch (error) {
+        if (error.status !== 503 || attempt === 4) throw error;
+        say('Still waiting for the ticket service…');
+        await wait(3000);
+      }
+    }
+  }
+
+  async function act(work, done) {
+    if (busy) return;
+    busy = true; draw(); say('One moment…');
+    try { await work(); say(done); } catch (error) { say(error.message); }
+    busy = false;
+    await refresh();
+  }
+
+  async function refresh() {
+    try {
+      const [mine, all] = await Promise.all([api('/bookings?size=100'), fetch(session.inventoryUrl + '/events?size=100').then(r => r.json())]);
+      bookings = mine; events = all;
+    } catch { /* keep what is shown; the next refresh tries again */ }
+    draw();
+  }
+
+  const date = value => value && new Date(value).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+  const tickets = n => n + (n === 1 ? ' ticket' : ' tickets');
+  const timeLeft = booking => {
+    const seconds = Math.max(0, Math.round((Date.parse(booking.expiresAt) - Date.now()) / 1000));
+    return Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
+  };
+
+  function eventCard(event) {
+    const most = Math.min(10, event.availableTickets);
+    const count = el('select', { id: 'count-' + event.id, ariaLabel: 'Number of tickets for ' + event.name });
+    for (let n = 1; n <= most; n++) count.append(el('option', { value: n, textContent: tickets(n) }));
+    const button = el('button', { className: 'main', textContent: 'Book', disabled: busy });
+    button.onclick = () => act(() => book(event, Number(count.value)), 'Held. Confirm it before the time runs out.');
+    return el('article', { className: 'ticket' },
+      el('div', {}, el('h3', { textContent: event.name }),
+        el('p', { textContent: [date(event.eventDate), event.description].filter(Boolean).join(' · ') }),
+        el('p', { className: 'left', textContent: most ? event.availableTickets + ' of ' + event.capacity + ' left' : 'Sold out' })),
+      el('div', { className: 'stub' }, ...(most ? [count, button] : [])));
+  }
+
+  function bookingCard(booking) {
+    const event = events.find(e => e.id === booking.eventId);
+    const held = booking.status === 'PENDING';
+    const state = el('p', { className: 'state ' + booking.status, textContent: STATES[booking.status] });
+    if (held) { state.textContent += ' for '; state.append(el('span', { textContent: timeLeft(booking) })); state.lastChild.dataset.until = booking.id; }
+    const card = el('article', { className: 'booking' },
+      el('h3', { textContent: event ? event.name : 'Event ' + booking.eventId }),
+      el('p', { textContent: tickets(booking.ticketCount) }), state);
+    if (held) {
+      const confirm = el('button', { className: 'main', textContent: 'Confirm', disabled: busy });
+      const cancel = el('button', { textContent: 'Cancel', disabled: busy });
+      confirm.onclick = () => act(() => api('/bookings/' + booking.id + '/confirm', { method: 'POST' }), 'Confirmed. The tickets are yours.');
+      cancel.onclick = () => act(() => api('/bookings/' + booking.id + '/cancel', { method: 'POST' }), 'Cancelled. The tickets go back on sale in a moment.');
+      card.append(el('div', { className: 'actions' }, confirm, cancel));
+    }
+    return card;
+  }
+
+  function draw() {
+    const chosen = Object.fromEntries([...document.querySelectorAll('select')].map(s => [s.id, s.value]));
+    const focused = document.activeElement?.id;
+    const upcoming = events.filter(e => !e.eventDate || Date.parse(e.eventDate) > Date.now())
+      .sort((a, b) => (a.eventDate || '9').localeCompare(b.eventDate || '9'));
+    $('events').replaceChildren(...upcoming.map(eventCard));
+    for (const [id, value] of Object.entries(chosen)) if ($(id)?.querySelector('option[value="' + value + '"]')) $(id).value = value;
+    if (focused) $(focused)?.focus();
+    $('bookings').replaceChildren(...(bookings.length ? bookings.map(bookingCard)
+      : [el('article', { className: 'booking' }, el('p', { textContent: 'Nothing yet. Tickets you book appear here.' }))]));
+    return upcoming.length;
+  }
+
+  function tick() {
+    for (const span of document.querySelectorAll('[data-until]')) {
+      const booking = bookings.find(b => String(b.id) === span.dataset.until);
+      if (booking) span.textContent = timeLeft(booking);
+    }
+  }
+
+  (async () => {
+    try {
+      await startSession();
+      draw();
+      await loadEvents();
+      bookings = await api('/bookings?size=100');
+      say(draw() ? 'Pick an event to hold tickets for 15 minutes.' : 'No events are on sale right now.');
+      setInterval(tick, 1000);
+      // Only while someone is here: a forgotten tab would keep the hosted services awake. Not while they are
+      // choosing a number of tickets either, because redrawing closes the list.
+      let lastSeen = Date.now();
+      for (const type of ['pointermove', 'keydown', 'scroll', 'touchstart']) addEventListener(type, () => { lastSeen = Date.now(); }, { passive: true });
+      setInterval(() => {
+        const here = !document.hidden && Date.now() - lastSeen < 600000;
+        if (here && !busy && document.activeElement?.tagName !== 'SELECT') refresh();
+      }, 10000);
+    } catch (error) { say(error.message); }
+  })();
+}
+</script>
+</body>
+</html>

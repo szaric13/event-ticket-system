@@ -20,6 +20,13 @@ This is a demo, not the production design; that is in [aws/ARCHITECTURE.md](aws/
 The demo runs without Redis, so PostgreSQL handles every request. To add one, change the Redis entries in `render.yaml`
 and set `SPRING_DATA_REDIS_PORT` and `_PASSWORD` on Inventory.
 
+## Demo page
+
+<https://booking-service-4f5b.onrender.com/> gives each visitor a guest session: a token that lasts an hour, has no
+scopes and sees only its own bookings. `TICKETVAULT_DEMO_ENABLED` switches this on. Leave it off where real users book.
+
+The page lists upcoming events only. Add new ones with an `events:write` token when the old ones have passed.
+
 ## Using Swagger
 
 - Inventory: <https://event-inventory-service.onrender.com/swagger-ui.html>
