@@ -19,6 +19,9 @@ import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.HttpStatusEntryPoint;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.util.Assert;
+import org.springframework.web.cors.CorsConfiguration;
+import org.springframework.web.cors.CorsConfigurationSource;
+import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
 import javax.crypto.spec.SecretKeySpec;
 import java.nio.charset.StandardCharsets;
@@ -43,6 +46,7 @@ public class SecurityConfig {
     @Order(2)
     SecurityFilterChain publicApi(HttpSecurity http) {
         return stateless(http)
+                .cors(cors -> cors.configurationSource(anyoneMayReadEvents()))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(HttpMethod.GET, "/events", "/events/*").permitAll()
                         // Any method: uptime monitors usually send HEAD.
@@ -66,6 +70,16 @@ public class SecurityConfig {
         return NimbusJwtDecoder
                 .withSecretKey(new SecretKeySpec(secret.getBytes(StandardCharsets.UTF_8), "HmacSHA256"))
                 .build();
+    }
+
+    /** Events are public, so pages on any site may read them. Writing from another site stays blocked. */
+    private static CorsConfigurationSource anyoneMayReadEvents() {
+        CorsConfiguration readOnly = new CorsConfiguration();
+        readOnly.addAllowedOrigin(CorsConfiguration.ALL);
+        readOnly.addAllowedMethod(HttpMethod.GET);
+        UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
+        source.registerCorsConfiguration("/events/**", readOnly);
+        return source;
     }
 
     private static HttpSecurity stateless(HttpSecurity http) {

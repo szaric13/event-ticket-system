@@ -90,6 +90,14 @@ class ApiIT extends IntegrationTest {
     }
 
     @Test
+    void otherSitesMayReadEventsButNotCreateThem() throws Exception {
+        mvc.perform(get("/events").header("Origin", "https://demo.example")).andExpect(status().isOk())
+                .andExpect(header().string("Access-Control-Allow-Origin", "*"));
+        mvc.perform(createEventRequest("{\"name\":\"Gig\",\"capacity\":1}").header("Origin", "https://demo.example"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
     void operationalEndpointsWork() throws Exception {
         mvc.perform(head("/ping")).andExpect(status().isOk());
         mvc.perform(get("/actuator/health/readiness")).andExpect(status().isOk());
